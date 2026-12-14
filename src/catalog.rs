@@ -1282,7 +1282,7 @@ pub static BODIES: &[Body] = &[
             [39.482_116_75, 0.248_827_30, 17.140_012_06, 238.929_038_33, 224.068_916_29, 110.303_936_84],
             [-0.000_315_96, 0.000_051_70, 0.000_048_18, 145.207_805_15, -0.040_629_42, -0.011_834_82],
         )),
-        spin: Spin::Iau { ra: 132.993, dec: -6.163, w0: 302.695, rate: -56.362_522_5 },
+        spin: Spin::Iau { ra: 132.993, dec: -6.163, w0: 302.695, rate: 56.362_522_5 },
         look: Look {
             feature: feature::PLUTO,
             color: [0.78, 0.62, 0.48],
@@ -1325,7 +1325,9 @@ pub static BODIES: &[Body] = &[
         parent: Some("pluto"),
         tagline: "Pluto's partner, half its size, with a red-stained pole.",
         radius_km: 606.0,
-        motion: Motion::Moon { a_km: 19_591.0, period_days: 6.387_2, phase: 180.0, incl: 0.0 },
+        // The period matches Pluto's IAU spin rate and the phase puts Charon over
+        // Pluto's prime meridian, so the two keep facing each other.
+        motion: Motion::Moon { a_km: 19_591.0, period_days: 6.387_223, phase: 319.81, incl: 0.0 },
         spin: Spin::Locked,
         look: Look {
             feature: feature::CHARON,

@@ -254,4 +254,19 @@ mod tests {
         let to_earth = (sim.states[p].pos - sim.states[i].pos).normalize();
         assert!(sim.states[i].frame.x.dot(to_earth) > 0.99);
     }
+
+    #[test]
+    fn pluto_and_charon_face_each_other() {
+        // Pluto's prime meridian is defined as the mean sub-Charon meridian,
+        // so it should point at Charon whatever the date, with Charon's orbit
+        // and Pluto's spin turning the same way.
+        let (p, c) = (index_of("pluto").unwrap(), index_of("charon").unwrap());
+        for year in [1800.0, 1930.0, 2015.5, 2050.9] {
+            let sim = Sim::new(astro::days_from_year(year));
+            let to_charon = (sim.states[c].pos - sim.states[p].pos).normalize();
+            let facing = sim.states[p].frame.x.dot(to_charon);
+            assert!(facing > 0.999, "{year}: {facing}");
+            assert!(sim.states[c].frame.x.dot(-to_charon) > 0.999);
+        }
+    }
 }
