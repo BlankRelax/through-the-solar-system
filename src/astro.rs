@@ -181,10 +181,7 @@ impl Kepler {
         let n_per_century = 360.0 / a.powf(1.5) * 100.0;
         let centuries = (epoch_year - 2000.0) / 100.0;
         let l0 = mean_anomaly + lp - n_per_century * centuries;
-        Kepler {
-            at_j2000: [a, e, i, l0, lp, node],
-            per_century: [0.0, 0.0, 0.0, n_per_century, 0.0, 0.0],
-        }
+        Kepler { at_j2000: [a, e, i, l0, lp, node], per_century: [0.0, 0.0, 0.0, n_per_century, 0.0, 0.0] }
     }
 
     fn elements(&self, days: f64) -> [f64; 6] {
@@ -207,9 +204,7 @@ impl Kepler {
     /// eccentric anomaly (denser near perihelion, where the orbit bends most).
     pub fn path(&self, days: f64, n: usize) -> Vec<DVec3> {
         let [a, e, i, _, lp, node] = self.elements(days);
-        (0..n)
-            .map(|k| point_on_orbit(a, e, i, node, lp - node, TAU * k as f64 / n as f64))
-            .collect()
+        (0..n).map(|k| point_on_orbit(a, e, i, node, lp - node, TAU * k as f64 / n as f64)).collect()
     }
 
     pub fn semi_major_axis(&self) -> f64 {

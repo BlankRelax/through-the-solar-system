@@ -284,9 +284,7 @@ impl Renderer {
         gl.disable(GL::CULL_FACE);
         gl.disable(GL::BLEND);
         if let Some(t) = self.textures.get("stars_milky_way") {
-            let to_gal = |v: DVec3| {
-                astro::equatorial_to_galactic(astro::ecliptic_to_equatorial(astro::render_to_ecl(v))).as_vec3()
-            };
+            let to_gal = |v: DVec3| astro::equatorial_to_galactic(astro::ecliptic_to_equatorial(astro::render_to_ecl(v))).as_vec3();
             self.sky.bind(gl);
             self.sky.m4(gl, "u_invViewProj", vp.inverse());
             self.sky.m3(gl, "u_toGalactic", Mat3::from_cols(to_gal(DVec3::X), to_gal(DVec3::Y), to_gal(DVec3::Z)));
@@ -485,10 +483,7 @@ impl Renderer {
             self.shell.m4(gl, "u_viewProj", vp);
             self.shell.f1(gl, "u_logF", logf);
             self.shell.v3(gl, "u_origin", sun_rel);
-            for (mesh, color, a) in [
-                (&self.termination_shock, [0.3, 0.55, 1.0], 0.3),
-                (&self.heliopause, [1.0, 0.62, 0.32], 0.45),
-            ] {
+            for (mesh, color, a) in [(&self.termination_shock, [0.3, 0.55, 1.0], 0.3), (&self.heliopause, [1.0, 0.62, 0.32], 0.45)] {
                 self.shell.rgb(gl, "u_color", color);
                 self.shell.f1(gl, "u_alpha", (a * shell_alpha) as f32);
                 gl.bind_vertex_array(Some(&mesh.vao));

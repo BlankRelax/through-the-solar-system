@@ -127,30 +127,55 @@ pub enum Motion {
     Orbit(OrbitSpec),
     /// Circular orbit around the parent. `incl` is measured from the
     /// parent's equator; over 90° means retrograde.
-    Moon { a_km: f64, period_days: f64, phase: f64, incl: f64 },
+    Moon {
+        a_km: f64,
+        period_days: f64,
+        phase: f64,
+        incl: f64,
+    },
     /// Earth's Moon: mean longitude and regressing node, so its phase and
     /// position on the sky are right to within a few degrees.
     Lunar,
     /// Heading out of the Solar System in a fixed direction (ecliptic
     /// longitude/latitude), at a steady speed.
-    Probe { lon: f64, lat: f64, au_2025: f64, au_per_year: f64, launched: f64 },
+    Probe {
+        lon: f64,
+        lat: f64,
+        au_2025: f64,
+        au_per_year: f64,
+        launched: f64,
+    },
     /// A fixed point (ecliptic longitude/latitude, distance in AU).
-    Fixed { lon: f64, lat: f64, au: f64 },
+    Fixed {
+        lon: f64,
+        lat: f64,
+        au: f64,
+    },
     /// A region: the label sits at `at`, and flying there takes you to the
     /// vantage point `view`, looking back at the Sun.
-    Region { at: (f64, f64, f64), view: (f64, f64, f64) },
+    Region {
+        at: (f64, f64, f64),
+        view: (f64, f64, f64),
+    },
 }
 
 #[derive(Clone, Copy, Debug)]
 pub enum Spin {
     /// IAU pole (RA, Dec) and prime meridian W = w0 + rate · days.
-    Iau { ra: f64, dec: f64, w0: f64, rate: f64 },
+    Iau {
+        ra: f64,
+        dec: f64,
+        w0: f64,
+        rate: f64,
+    },
     /// Tidally locked: one face toward the parent, pole along the orbit normal.
     Locked,
     /// A spacecraft keeping its dish (+y) pointed back at the Sun and Earth.
     FaceSun,
     /// Rotation period in hours about ecliptic north (pole not well known).
-    Simple { hours: f64 },
+    Simple {
+        hours: f64,
+    },
     None,
 }
 

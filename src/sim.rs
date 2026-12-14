@@ -70,14 +70,7 @@ impl Sim {
                 _ => None,
             })
             .collect();
-        let blank = State {
-            pos: DVec3::ZERO,
-            au: DVec3::ZERO,
-            frame: Frame::IDENTITY,
-            radius: 0.0,
-            orbit_normal: DVec3::Y,
-            exists: true,
-        };
+        let blank = State { pos: DVec3::ZERO, au: DVec3::ZERO, frame: Frame::IDENTITY, radius: 0.0, orbit_normal: DVec3::Y, exists: true };
         let mut sim = Sim { parent, kepler, states: vec![blank; BODIES.len()], days };
         sim.update(days);
         sim

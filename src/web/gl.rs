@@ -5,8 +5,8 @@ use glam::{Mat3, Mat4, Vec3};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use web_sys::{
-    HtmlImageElement, WebGl2RenderingContext as GL, WebGlBuffer, WebGlProgram, WebGlShader, WebGlTexture,
-    WebGlUniformLocation, WebGlVertexArrayObject,
+    HtmlImageElement, WebGl2RenderingContext as GL, WebGlBuffer, WebGlProgram, WebGlShader, WebGlTexture, WebGlUniformLocation,
+    WebGlVertexArrayObject,
 };
 
 const HEADER: &str = "#version 300 es\nprecision highp float;\nprecision highp int;\n";
@@ -54,11 +54,7 @@ impl Program {
     }
 
     fn loc(&self, gl: &GL, name: &'static str) -> Option<WebGlUniformLocation> {
-        self.locs
-            .borrow_mut()
-            .entry(name)
-            .or_insert_with(|| gl.get_uniform_location(&self.prog, name))
-            .clone()
+        self.locs.borrow_mut().entry(name).or_insert_with(|| gl.get_uniform_location(&self.prog, name)).clone()
     }
 
     pub fn f1(&self, gl: &GL, name: &'static str, v: f32) {
@@ -147,14 +143,7 @@ pub fn solid_texture(gl: &GL, rgba: [u8; 4]) -> WebGlTexture {
 pub fn image_texture(gl: &GL, img: &HtmlImageElement, wrap_s: u32, anisotropy: f32) -> WebGlTexture {
     let tex = gl.create_texture().expect("texture");
     gl.bind_texture(GL::TEXTURE_2D, Some(&tex));
-    let _ = gl.tex_image_2d_with_u32_and_u32_and_html_image_element(
-        GL::TEXTURE_2D,
-        0,
-        GL::RGBA as i32,
-        GL::RGBA,
-        GL::UNSIGNED_BYTE,
-        img,
-    );
+    let _ = gl.tex_image_2d_with_u32_and_u32_and_html_image_element(GL::TEXTURE_2D, 0, GL::RGBA as i32, GL::RGBA, GL::UNSIGNED_BYTE, img);
     gl.generate_mipmap(GL::TEXTURE_2D);
     gl.tex_parameteri(GL::TEXTURE_2D, GL::TEXTURE_MIN_FILTER, GL::LINEAR_MIPMAP_LINEAR as i32);
     gl.tex_parameteri(GL::TEXTURE_2D, GL::TEXTURE_MAG_FILTER, GL::LINEAR as i32);
