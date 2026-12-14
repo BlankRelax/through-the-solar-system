@@ -109,7 +109,12 @@ on('Runtime.exceptionThrown', (p) => problems.push(`exception: ${p.exceptionDeta
 on('Runtime.consoleAPICalled', (p) => {
   if (p.type === 'error' || p.type === 'warning') problems.push(`console.${p.type}: ${p.args.map((a) => a.value ?? a.description).join(' ')}`);
 });
+// Some headless Chrome builds read every WebGL frame back for software
+// compositing and log it as a driver performance warning. A page that only
+// clears a canvas gets it too, so it says nothing about the game.
+const READBACK_STALL = /GL Driver Message \([^)]*Performance[^)]*\): GPU stall due to ReadPixels/;
 on('Log.entryAdded', (p) => {
+  if (p.entry.level === 'warning' && READBACK_STALL.test(p.entry.text)) return;
   if (p.entry.level === 'error' || p.entry.level === 'warning') problems.push(`log.${p.entry.level}: ${p.entry.text}`);
 });
 
