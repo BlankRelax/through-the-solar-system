@@ -18,9 +18,7 @@ fn listen<E: JsCast + 'static>(target: &web_sys::EventTarget, kind: &str, passiv
     let closure = Closure::<dyn FnMut(Event)>::new(move |e: Event| f(e.unchecked_into()));
     let opts = AddEventListenerOptions::new();
     opts.set_passive(passive);
-    target
-        .add_event_listener_with_callback_and_add_event_listener_options(kind, closure.as_ref().unchecked_ref(), &opts)
-        .ok();
+    target.add_event_listener_with_callback_and_add_event_listener_options(kind, closure.as_ref().unchecked_ref(), &opts).ok();
     closure.forget();
 }
 
@@ -29,6 +27,9 @@ fn action_of(e: &Event) -> Option<String> {
     let target: Element = e.target()?.dyn_into().ok()?;
     target.closest("[data-action]").ok()??.get_attribute("data-action")
 }
+
+/// The requestAnimationFrame callback, which schedules itself each frame.
+type FrameCallback = Closure<dyn FnMut(f64)>;
 
 /// Keys the game uses; their default (scrolling the page) is suppressed.
 const GAME_KEYS: [&str; 6] = ["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Slash"];
@@ -118,10 +119,8 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
                 return;
             }
             // Let buttons respond to Enter and Space themselves.
-            let on_button = e
-                .target()
-                .and_then(|t| t.dyn_into::<Element>().ok())
-                .is_some_and(|t| t.tag_name() == "BUTTON" || t.tag_name() == "A");
+            let on_button =
+                e.target().and_then(|t| t.dyn_into::<Element>().ok()).is_some_and(|t| t.tag_name() == "BUTTON" || t.tag_name() == "A");
             if on_button && (code == "Enter" || code == "Space" || code == "NumpadEnter") {
                 return;
             }
@@ -135,18 +134,11 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
     listen(&window, "blur", true, move |_: Event| q.borrow_mut().push_back(Input::Blur));
 
     let storage = window.local_storage().ok().flatten();
-    let reduced_motion = window
-        .match_media("(prefers-reduced-motion: reduce)")
-        .ok()
-        .flatten()
-        .is_some_and(|m| m.matches());
+    let reduced_motion = window.match_media("(prefers-reduced-motion: reduce)").ok().flatten().is_some_and(|m| m.matches());
 
     let app = App::new(renderer, ui, queue, js_sys::Date::now(), reduced_motion, storage);
 
-    let base = js_sys::Reflect::get(&options, &"assets".into())
-        .ok()
-        .and_then(|v| v.as_string())
-        .unwrap_or_else(|| "textures/".to_string());
+    let base = js_sys::Reflect::get(&options, &"assets".into()).ok().and_then(|v| v.as_string()).unwrap_or_else(|| "textures/".to_string());
     let overrides = js_sys::Reflect::get(&options, &"textures".into()).ok().filter(|v| v.is_object());
     app.load_textures(|name| {
         overrides
@@ -157,7 +149,7 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
     });
 
     let app = Rc::new(RefCell::new(app));
-    let tick: Rc<RefCell<Option<Closure<dyn FnMut(f64)>>>> = Rc::new(RefCell::new(None));
+    let tick: Rc<RefCell<Option<FrameCallback>>> = Rc::new(RefCell::new(None));
     let next = tick.clone();
     let win = window.clone();
     *tick.borrow_mut() = Some(Closure::new(move |t: f64| {

@@ -337,11 +337,9 @@ impl Ui {
         add(scroll, &el("p", "tss-tagline", Some(b.tagline)));
 
         let actions = el("div", "tss-actions", None);
-        for (label, action, class) in [
-            ("Fly here", format!("fly:{i}"), "tss-primary"),
-            ("‹ Previous", "prev".to_string(), ""),
-            ("Next ›", "next".to_string(), ""),
-        ] {
+        for (label, action, class) in
+            [("Fly here", format!("fly:{i}"), "tss-primary"), ("‹ Previous", "prev".to_string(), ""), ("Next ›", "next".to_string(), "")]
+        {
             let button = el("button", class, Some(label));
             button.set_attribute("type", "button").ok();
             button.set_attribute("data-action", &action).ok();

@@ -48,8 +48,9 @@ float height(vec3 p) {
     h = (craterLayer(p, 2.6, u_seed) * 0.9 + craterLayer(p, 6.0, u_seed + 3.1) * 0.5
        + craterLayer(p, 14.0, u_seed + 9.7) * 0.25) * u_craters;
   }
-  if (u_feature == 7) {  // Mimas: Herschel crater, 139 km across
-    float e = angle(p, dirAt(-1.7, 112.0)) / 0.35;
+  if (u_feature == 7) {  // Mimas: Herschel crater, 139 km across, at 1.7 S 111.8 W
+    // on the leading hemisphere (longitudes here run east: 111.8 W = 248.2 E)
+    float e = angle(p, dirAt(-1.7, 248.2)) / 0.35;
     if (e < 1.5) h += (e < 1.0 ? (e * e - 1.0) * 0.5 : 0.0) + exp(-pow((e - 1.0) * 5.0, 2.0)) * 0.2
                     + exp(-pow(e * 9.0, 2.0)) * 0.35;
   }

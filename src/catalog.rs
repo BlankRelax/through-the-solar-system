@@ -127,30 +127,55 @@ pub enum Motion {
     Orbit(OrbitSpec),
     /// Circular orbit around the parent. `incl` is measured from the
     /// parent's equator; over 90° means retrograde.
-    Moon { a_km: f64, period_days: f64, phase: f64, incl: f64 },
+    Moon {
+        a_km: f64,
+        period_days: f64,
+        phase: f64,
+        incl: f64,
+    },
     /// Earth's Moon: mean longitude and regressing node, so its phase and
     /// position on the sky are right to within a few degrees.
     Lunar,
     /// Heading out of the Solar System in a fixed direction (ecliptic
     /// longitude/latitude), at a steady speed.
-    Probe { lon: f64, lat: f64, au_2025: f64, au_per_year: f64, launched: f64 },
+    Probe {
+        lon: f64,
+        lat: f64,
+        au_2025: f64,
+        au_per_year: f64,
+        launched: f64,
+    },
     /// A fixed point (ecliptic longitude/latitude, distance in AU).
-    Fixed { lon: f64, lat: f64, au: f64 },
+    Fixed {
+        lon: f64,
+        lat: f64,
+        au: f64,
+    },
     /// A region: the label sits at `at`, and flying there takes you to the
     /// vantage point `view`, looking back at the Sun.
-    Region { at: (f64, f64, f64), view: (f64, f64, f64) },
+    Region {
+        at: (f64, f64, f64),
+        view: (f64, f64, f64),
+    },
 }
 
 #[derive(Clone, Copy, Debug)]
 pub enum Spin {
     /// IAU pole (RA, Dec) and prime meridian W = w0 + rate · days.
-    Iau { ra: f64, dec: f64, w0: f64, rate: f64 },
+    Iau {
+        ra: f64,
+        dec: f64,
+        w0: f64,
+        rate: f64,
+    },
     /// Tidally locked: one face toward the parent, pole along the orbit normal.
     Locked,
     /// A spacecraft keeping its dish (+y) pointed back at the Sun and Earth.
     FaceSun,
     /// Rotation period in hours about ecliptic north (pole not well known).
-    Simple { hours: f64 },
+    Simple {
+        hours: f64,
+    },
     None,
 }
 
@@ -1257,7 +1282,7 @@ pub static BODIES: &[Body] = &[
             [39.482_116_75, 0.248_827_30, 17.140_012_06, 238.929_038_33, 224.068_916_29, 110.303_936_84],
             [-0.000_315_96, 0.000_051_70, 0.000_048_18, 145.207_805_15, -0.040_629_42, -0.011_834_82],
         )),
-        spin: Spin::Iau { ra: 132.993, dec: -6.163, w0: 302.695, rate: -56.362_522_5 },
+        spin: Spin::Iau { ra: 132.993, dec: -6.163, w0: 302.695, rate: 56.362_522_5 },
         look: Look {
             feature: feature::PLUTO,
             color: [0.78, 0.62, 0.48],
@@ -1300,7 +1325,9 @@ pub static BODIES: &[Body] = &[
         parent: Some("pluto"),
         tagline: "Pluto's partner, half its size, with a red-stained pole.",
         radius_km: 606.0,
-        motion: Motion::Moon { a_km: 19_591.0, period_days: 6.387_2, phase: 180.0, incl: 0.0 },
+        // The period matches Pluto's IAU spin rate and the phase puts Charon over
+        // Pluto's prime meridian, so the two keep facing each other.
+        motion: Motion::Moon { a_km: 19_591.0, period_days: 6.387_223, phase: 319.81, incl: 0.0 },
         spin: Spin::Locked,
         look: Look {
             feature: feature::CHARON,

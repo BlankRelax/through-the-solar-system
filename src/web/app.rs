@@ -4,9 +4,9 @@
 use super::render::{Renderer, Scene};
 use super::ui::Ui;
 use crate::astro;
-use crate::format::{fmt_au, fmt_duration, fmt_num};
 use crate::camera::{look_rotation, smoothstep, Camera};
 use crate::catalog::{Kind, Motion, BODIES};
+use crate::format::{fmt_au, fmt_duration, fmt_num};
 use crate::sim::{Sim, FIRST_DAY, LAST_DAY};
 use glam::{DQuat, DVec2, DVec3};
 use std::cell::RefCell;
@@ -76,10 +76,8 @@ impl Action {
             _ => {
                 if let Some(rest) = s.strip_prefix("select:") {
                     Action::Select(index(rest)?)
-                } else if let Some(rest) = s.strip_prefix("fly:") {
-                    Action::Fly(index(rest)?)
                 } else {
-                    return None;
+                    Action::Fly(index(s.strip_prefix("fly:")?)?)
                 }
             }
         })
@@ -413,11 +411,7 @@ impl App {
                     self.paused = false;
                     self.ui.set_paused(false);
                 }
-                self.warp = if action == Action::Faster {
-                    (self.warp + 1).min(WARPS.len() - 1)
-                } else {
-                    self.warp.saturating_sub(1)
-                };
+                self.warp = if action == Action::Faster { (self.warp + 1).min(WARPS.len() - 1) } else { self.warp.saturating_sub(1) };
             }
             Action::Now => {
                 self.days = astro::days_from_unix_ms(js_sys::Date::now()).clamp(FIRST_DAY, LAST_DAY);
@@ -734,23 +728,27 @@ impl App {
     }
 
     fn check_journal(&mut self) {
+        // Nothing is charted while the title card is up.
+        if self.ui.intro_open() {
+            return;
+        }
         let cam_au = Sim::au_from_sun(self.cam.pos);
         // Regions count when you stop in them, not when the autopilot
         // carries you through on the way somewhere else.
         let passing = matches!(self.mode, Mode::Travel(_));
-        for i in 0..BODIES.len() {
-            if self.visited[i] || !self.sim.states[i].exists || (passing && BODIES[i].is_region()) {
+        for (i, b) in BODIES.iter().enumerate() {
+            if self.visited[i] || !self.sim.states[i].exists || (passing && b.is_region()) {
                 continue;
             }
-            let near = match BODIES[i].id {
+            let near = match b.id {
                 "asteroid-belt" => (2.1..3.3).contains(&cam_au),
                 "kuiper-belt" => (30.0..50.0).contains(&cam_au),
                 "heliosphere" => cam_au > 110.0,
                 "oort-cloud" => cam_au > 2_000.0,
-                _ if BODIES[i].is_region() => false,
+                _ if b.is_region() => false,
                 _ => (self.cam.pos - self.sim.states[i].pos).length() < self.sim.view_distance(i) * 2.0,
             };
-            if near && !self.ui.intro_open() {
+            if near {
                 self.visit(i);
             }
         }
@@ -845,7 +843,9 @@ impl App {
                     for (lx, ly) in candidates {
                         let rect = (lx - lw / 2.0, ly, lx + lw / 2.0, ly + lh);
                         let fits = rect.0 > -lw * 0.4 && rect.2 < w + lw * 0.4 && rect.1 > 0.0 && rect.3 < h;
-                        let hits = |list: &[(f64, f64, f64, f64)]| list.iter().any(|p| rect.0 < p.2 && rect.2 > p.0 && rect.1 < p.3 && rect.3 > p.1);
+                        let hits = |list: &[(f64, f64, f64, f64)]| {
+                            list.iter().any(|p| rect.0 < p.2 && rect.2 > p.0 && rect.1 < p.3 && rect.3 > p.1)
+                        };
                         // The selected label may overlap other labels, but not the controls.
                         let clear = !hits(&placed[..reserved]) && (is_selected || !hits(&placed[reserved..]));
                         // Nor over the disc of anything nearer than the object it names.
@@ -894,9 +894,15 @@ impl App {
         let text = match (b.id, &b.motion) {
             (_, Motion::Region { .. }) => String::new(),
             ("earth", _) => format!("Right now: {} from the Sun.", fmt_au(au.length())),
-            ("sun", _) => format!("Right now: {} from Earth; its light takes {} to arrive.", fmt_au(earth.length()), fmt_duration(earth.length() * astro::LIGHT_SECONDS_PER_AU)),
+            ("sun", _) => format!(
+                "Right now: {} from Earth; its light takes {} to arrive.",
+                fmt_au(earth.length()),
+                fmt_duration(earth.length() * astro::LIGHT_SECONDS_PER_AU)
+            ),
             ("planet-nine", _) => "Its true position, if it exists, is unknown.".to_string(),
-            (_, Motion::Probe { launched, .. }) if !self.sim.states[i].exists => format!("Not launched yet on this date (launch {}).", launched.floor()),
+            (_, Motion::Probe { launched, .. }) if !self.sim.states[i].exists => {
+                format!("Not launched yet on this date (launch {}).", launched.floor())
+            }
             _ => {
                 let de = (au - earth).length();
                 let what = if b.kind == Kind::Spacecraft { "radio signals take" } else { "light takes" };
