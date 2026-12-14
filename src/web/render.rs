@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::JsCast;
-use web_sys::{HtmlImageElement, WebGl2RenderingContext as GL, WebGlTexture, WebGlVertexArrayObject};
+use web_sys::{HtmlImageElement, WebGl2RenderingContext as GL, WebGlBuffer, WebGlTexture, WebGlVertexArrayObject};
 
 const NEAR: f32 = 1e-5;
 const FAR: f32 = 1e6;
@@ -23,10 +23,42 @@ struct Mesh {
     count: i32,
 }
 
+/// An orbit drawn as a line loop. Its buffer is refilled in place as the
+/// orbit drifts, so no GPU objects are created after the first build.
 struct OrbitLine {
     vao: WebGlVertexArrayObject,
+    buf: WebGlBuffer,
     count: i32,
     around: usize,
+}
+
+/// Points around body `i`'s orbit as it is now (display units, relative to
+/// the body it circles), and which body that is.
+fn orbit_points(sim: &Sim, i: usize) -> Option<(Vec<DVec3>, usize)> {
+    let b = &BODIES[i];
+    match b.motion {
+        Motion::Orbit(_) => {
+            let n = if b.kind == Kind::Planet { 512 } else { 1024 };
+            let path = sim.kepler[i]?.path(sim.days, n);
+            Some((path.into_iter().map(astro::to_display).collect(), 0))
+        }
+        Motion::Moon { .. } | Motion::Lunar => {
+            let p = sim.parent[i]?;
+            let s = &sim.states[i];
+            let d = (s.pos - sim.states[p].pos).length();
+            let n = s.orbit_normal;
+            let e1 = n.any_orthonormal_vector();
+            let e2 = n.cross(e1);
+            let pts = (0..256)
+                .map(|k| {
+                    let t = std::f64::consts::TAU * k as f64 / 256.0;
+                    (e1 * t.cos() + e2 * t.sin()) * d
+                })
+                .collect();
+            Some((pts, p))
+        }
+        _ => None,
+    }
 }
 
 pub struct Scene<'a> {
@@ -63,9 +95,10 @@ pub struct Renderer {
     termination_shock: Mesh,
     heliopause: Mesh,
     orbits: Vec<Option<OrbitLine>>,
-    orbits_days: f64,
+    /// The date the orbit lines were last computed for.
+    orbits_days: Option<f64>,
     markers_vao: WebGlVertexArrayObject,
-    markers_buf: web_sys::WebGlBuffer,
+    markers_buf: WebGlBuffer,
     marker_data: Vec<f32>,
     children: Vec<Vec<usize>>,
     textures: HashMap<&'static str, WebGlTexture>,
@@ -176,8 +209,8 @@ impl Renderer {
             oort,
             termination_shock,
             heliopause,
-            orbits: Vec::new(),
-            orbits_days: f64::NAN,
+            orbits: (0..BODIES.len()).map(|_| None).collect(),
+            orbits_days: None,
             markers_vao,
             markers_buf,
             marker_data: Vec::new(),
@@ -197,9 +230,9 @@ impl Renderer {
             let Ok(img) = HtmlImageElement::new() else { continue };
             let pending = self.pending.clone();
             let loaded = img.clone();
-            let onload = Closure::once(move || pending.borrow_mut().push((name, loaded)));
-            img.set_onload(Some(onload.as_ref().unchecked_ref()));
-            onload.forget();
+            // Frees itself once it has run, instead of leaking.
+            let onload = Closure::once_into_js(move || pending.borrow_mut().push((name, loaded)));
+            img.set_onload(Some(onload.unchecked_ref()));
             img.set_src(&url_for(name));
         }
     }
@@ -220,45 +253,38 @@ impl Renderer {
         }
     }
 
-    fn build_orbits(&mut self, sim: &Sim) {
+    /// Recomputes the orbit lines for the current date (orbits precess, and
+    /// moons' orbits follow their planets' poles), reusing their buffers.
+    fn update_orbits(&mut self, sim: &Sim) {
         let gl = &self.gl;
-        self.orbits = (0..BODIES.len())
-            .map(|i| {
-                let b = &BODIES[i];
-                let (pts, around): (Vec<DVec3>, usize) = match b.motion {
-                    Motion::Orbit(_) => {
-                        let n = if b.kind == Kind::Planet { 512 } else { 1024 };
-                        let path = sim.kepler[i]?.path(sim.days, n);
-                        (path.into_iter().map(astro::to_display).collect(), 0)
-                    }
-                    Motion::Moon { .. } | Motion::Lunar => {
-                        let p = sim.parent[i]?;
-                        let s = &sim.states[i];
-                        let d = (s.pos - sim.states[p].pos).length();
-                        let n = s.orbit_normal;
-                        let e1 = n.any_orthonormal_vector();
-                        let e2 = n.cross(e1);
-                        let pts = (0..256)
-                            .map(|k| {
-                                let t = std::f64::consts::TAU * k as f64 / 256.0;
-                                (e1 * t.cos() + e2 * t.sin()) * d
-                            })
-                            .collect();
-                        (pts, p)
-                    }
-                    _ => return None,
-                };
-                let flat: Vec<f32> = pts.iter().flat_map(|p| [p.x as f32, p.y as f32, p.z as f32]).collect();
-                Some(OrbitLine { vao: gl::vertex_array(gl, &flat, &[(0, 3)], None), count: pts.len() as i32, around })
-            })
-            .collect();
-        self.orbits_days = sim.days;
+        for (i, slot) in self.orbits.iter_mut().enumerate() {
+            let Some((pts, around)) = orbit_points(sim, i) else { continue };
+            let flat: Vec<f32> = pts.iter().flat_map(|p| [p.x as f32, p.y as f32, p.z as f32]).collect();
+            let count = pts.len() as i32;
+            match slot {
+                Some(line) if line.count == count => {
+                    gl.bind_buffer(GL::ARRAY_BUFFER, Some(&line.buf));
+                    gl.buffer_sub_data_with_i32_and_array_buffer_view(GL::ARRAY_BUFFER, 0, &js_sys::Float32Array::from(flat.as_slice()));
+                    line.around = around;
+                }
+                _ => {
+                    let vao = gl.create_vertex_array().expect("vao");
+                    gl.bind_vertex_array(Some(&vao));
+                    let buf = gl::array_buffer(gl, &flat, GL::DYNAMIC_DRAW);
+                    gl.enable_vertex_attrib_array(0);
+                    gl.vertex_attrib_pointer_with_i32(0, 3, GL::FLOAT, false, 12, 0);
+                    gl.bind_vertex_array(None);
+                    *slot = Some(OrbitLine { vao, buf, count, around });
+                }
+            }
+        }
+        self.orbits_days = Some(sim.days);
     }
 
     pub fn draw(&mut self, s: &Scene) {
         self.upload_textures();
-        if !((s.sim.days - self.orbits_days).abs() < 120.0) {
-            self.build_orbits(s.sim);
+        if self.orbits_days.is_none_or(|d| (s.sim.days - d).abs() >= 120.0) {
+            self.update_orbits(s.sim);
         }
         let gl = self.gl.clone();
         let gl = &gl;
@@ -336,7 +362,7 @@ impl Renderer {
                 ghosts.push(i);
                 continue;
             }
-            self.draw_body(s, i, rel(st.pos), sun_rel, &rel);
+            self.draw_body(s, i, rel(st.pos), &rel);
         }
 
         // --- orbits --------------------------------------------------------
@@ -470,7 +496,7 @@ impl Renderer {
             gl.bind_vertex_array(Some(&self.sphere.vao));
             for &i in &ghosts {
                 let st = &s.sim.states[i];
-                self.draw_body(s, i, rel(st.pos), sun_rel, &rel);
+                self.draw_body(s, i, rel(st.pos), &rel);
             }
         }
         gl.disable(GL::CULL_FACE);
@@ -595,7 +621,7 @@ impl Renderer {
         gl.depth_mask(true);
     }
 
-    fn draw_body(&self, s: &Scene, i: usize, center: Vec3, sun_rel: Vec3, rel: &dyn Fn(DVec3) -> Vec3) {
+    fn draw_body(&self, s: &Scene, i: usize, center: Vec3, rel: &dyn Fn(DVec3) -> Vec3) {
         let gl = &self.gl;
         let pr = &self.planet;
         let b = &BODIES[i];
@@ -632,11 +658,9 @@ impl Renderer {
         // Shadow casters: a planet's largest moons; a moon's planet.
         let mut occ = [0f32; 16];
         let mut n = 0;
-        let casters: Vec<usize> = match s.sim.parent[i] {
-            Some(p) if matches!(b.motion, Motion::Moon { .. } | Motion::Lunar) => vec![p],
-            _ => self.children[i].clone(),
-        };
-        for c in casters.into_iter().take(4) {
+        let casters: &[usize] =
+            if matches!(b.motion, Motion::Moon { .. } | Motion::Lunar) { s.sim.parent[i].as_slice() } else { &self.children[i] };
+        for &c in casters.iter().take(4) {
             let cs = &s.sim.states[c];
             let r = rel(cs.pos);
             occ[n * 4..n * 4 + 4].copy_from_slice(&[r.x, r.y, r.z, cs.radius as f32]);
@@ -655,7 +679,6 @@ impl Renderer {
         } else {
             pr.f4(gl, "u_ring", [0.0; 4]);
         }
-        let _ = sun_rel;
 
         let r = st.radius as f32;
         let shape = Vec3::from(look.shape) * r;

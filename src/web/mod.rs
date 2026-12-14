@@ -28,6 +28,9 @@ fn action_of(e: &Event) -> Option<String> {
     target.closest("[data-action]").ok()??.get_attribute("data-action")
 }
 
+/// The requestAnimationFrame callback, which schedules itself each frame.
+type FrameCallback = Closure<dyn FnMut(f64)>;
+
 /// Keys the game uses; their default (scrolling the page) is suppressed.
 const GAME_KEYS: [&str; 6] = ["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Slash"];
 
@@ -146,7 +149,7 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
     });
 
     let app = Rc::new(RefCell::new(app));
-    let tick: Rc<RefCell<Option<Closure<dyn FnMut(f64)>>>> = Rc::new(RefCell::new(None));
+    let tick: Rc<RefCell<Option<FrameCallback>>> = Rc::new(RefCell::new(None));
     let next = tick.clone();
     let win = window.clone();
     *tick.borrow_mut() = Some(Closure::new(move |t: f64| {
