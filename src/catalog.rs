@@ -577,13 +577,15 @@ pub static BODIES: &[Body] = &[
             fact("Water ice is trapped in permanently shadowed craters near the poles; NASA's LCROSS impact confirmed it in 2009.", NASA),
             fact("India's Chandrayaan-3 landed near the south pole in August 2023, the first landing that close to it.", "ISRO"),
             fact("In April 2026 Artemis II carried four astronauts around the far side of the Moon and back in a nine-day flight, the first people to leave low Earth orbit since Apollo 17 in 1972; they passed more than 400,000 km from Earth, farther than anyone before them.", NASA),
+            fact("Private companies began landing on the Moon under NASA's CLPS programme: Intuitive Machines' Odysseus made the first US landing since 1972 on 22 February 2024, though it came to rest leaning over; Firefly's Blue Ghost landed upright in Mare Crisium on 2 March 2025 and worked through the full two-week lunar day; Intuitive Machines' Athena tipped onto its side in a crater near the south pole four days later, and Japan's ispace lost its Resilience lander in a hard landing in June 2025.", "NASA / ispace"),
         ],
         ideas: &[
             idea(Leading, "The giant-impact hypothesis: about 4.5 billion years ago a Mars-sized body (often called Theia) struck the young Earth, and the Moon formed from the debris. A puzzle remains — the Moon's isotopes are nearly identical to Earth's — which variants of the impact try to explain."),
             idea(Open, "Why are the near and far sides so different? The near side has most of the maria and thinner crust. Heat from the young Earth, or the aftermath of the huge South Pole–Aitken impact, are among the explanations."),
             idea(Debated, "Is the deepest part of the mantle still partly molten? Apollo seismometers and tidal measurements hint at a soft, low-viscosity layer above the core."),
+            cited(Supported, "The small near-Earth asteroid Kamoʻoalewa, which loops around the Sun in step with Earth, reflects light like the Apollo lunar rocks and may be a fragment knocked off the Moon by an impact. China's Tianwen-2 collected a sample from it in December 2026 and is due to bring it back in 2027, which should settle the question.", "Sharkey et al., Communications Earth & Environment (2021)"),
         ],
-        missions: &["Luna (USSR, 1959–1976)", "Apollo (NASA, crewed landings 1969–1972)", "Lunar Reconnaissance Orbiter (NASA, 2009–)", "Chang'e 3–6 (China, 2013–2024)", "Chandrayaan-3 (India, 2023)", "Artemis II (NASA, April 2026): the first crewed flight around the Moon since 1972"],
+        missions: &["Luna (USSR, 1959–1976)", "Apollo (NASA, crewed landings 1969–1972)", "Lunar Reconnaissance Orbiter (NASA, 2009–)", "Chang'e 3–6 (China, 2013–2024)", "Chandrayaan-3 (India, 2023)", "Commercial landers (CLPS: Odysseus 2024, Blue Ghost and Athena 2025)", "Artemis II (NASA, April 2026): the first crewed flight around the Moon since 1972"],
     },
     // ----------------------------------------------------------------- Mars
     Body {
@@ -717,13 +719,16 @@ pub static BODIES: &[Body] = &[
             fact("The gaps in the belt shown here (Kirkwood gaps) sit where an asteroid would orbit exactly 3, 5/2, 7/3 or 2 times for each orbit of Jupiter; repeated tugs from Jupiter clear those orbits out.", JPL),
             fact("Two swarms of 'Trojan' asteroids share Jupiter's orbit, 60° ahead of and behind the planet — also shown here. NASA's Lucy mission, which flew past two main-belt asteroids on the way out (finding that Dinkinesh's moon Selam is two bodies touching), reaches the first of them in 2027.", NASA),
             fact("Fragments of asteroids fall to Earth as most meteorites; OSIRIS-REx returned 121.6 g from asteroid Bennu in 2023.", NASA),
+            fact("On 26 September 2022 NASA's DART spacecraft struck Dimorphos, the 160 m moon of the near-Earth asteroid Didymos, and shortened its orbit around Didymos by about 33 minutes — the first time people have measurably moved a Solar System body. ESA's Hera arrived at the pair in November 2026 and found that the crater covers almost a whole side of Dimorphos.", "NASA / ESA"),
+            fact("On 13 April 2029 the 340 m asteroid Apophis will pass about 32,000 km from Earth's surface, inside the ring of geostationary satellites, and will be visible to the naked eye from the Eastern Hemisphere; it poses no impact risk for at least a century. NASA's OSIRIS-APEX reaches it in June 2029, and ESA's Ramses is due to launch in April 2028 to arrive before the flyby.", "NASA/JPL / ESA"),
+            fact("China's Tianwen-2 touched down on the tiny near-Earth asteroid Kamoʻoalewa on 5 December 2026 and collected a sample — China is the third country to sample an asteroid, after Japan and the United States. The capsule is due back on Earth in late 2027, after which the spacecraft heads on to comet 311P/PANSTARRS.", "China National Space Administration"),
         ],
         ideas: &[
             idea(Leading, "Why is there no planet here? Jupiter's strong gravity stirred up the region, so collisions shattered bodies instead of building them up."),
             idea(Debated, "The 'Grand Tack': young Jupiter may have migrated inward to about Mars's orbit and then back out, scattering and emptying the belt. It would also explain why Mars is so small, but other models can too."),
             idea(Speculative, "Asteroid 16 Psyche may be the exposed metal core of a shattered protoplanet. NASA's Psyche spacecraft arrives in 2029 to check."),
         ],
-        missions: &["Dawn (NASA, Vesta and Ceres)", "Hayabusa2 (JAXA, Ryugu sample; Torifune flyby July 2026)", "OSIRIS-REx (NASA, Bennu sample)", "Lucy (NASA; Dinkinesh 2023, Donaldjohanson 2025, Trojans from 2027)", "Psyche (NASA; Mars flyby May 2026, arriving 2029)", "Hera (ESA, at Didymos since November 2026)"],
+        missions: &["Dawn (NASA, Vesta and Ceres)", "Hayabusa2 (JAXA, Ryugu sample; Torifune flyby July 2026)", "OSIRIS-REx (NASA, Bennu sample)", "DART (NASA, Dimorphos impact 2022)", "Lucy (NASA; Dinkinesh 2023, Donaldjohanson 2025, Trojans from 2027)", "Tianwen-2 (China; Kamoʻoalewa sample December 2026, back 2027)", "Psyche (NASA; Mars flyby May 2026, arriving 2029)", "Hera (ESA, at Didymos since November 2026)", "OSIRIS-APEX (NASA, Apophis 2029)"],
     },
     Body {
         id: "ceres",
@@ -1603,6 +1608,51 @@ pub static BODIES: &[Body] = &[
         ideas: &[idea(Debated, "Halley-type comets may have come from the Oort cloud and been captured into shorter orbits by the planets; others argue for the scattered disc beyond Neptune as their source.")],
         missions: &["Giotto (ESA, 1986)", "Vega 1 & 2 (USSR, 1986)", "Suisei and Sakigake (Japan, 1986)"],
     },
+    Body {
+        id: "3i-atlas",
+        name: "3I/ATLAS",
+        kind: Kind::Comet,
+        parent: Some("sun"),
+        tagline: "A comet from another star, passing through once on a path the Sun cannot bend into a loop.",
+        // The nucleus is unresolved: under 5.6 km across (Hubble), and
+        // perhaps well under.
+        radius_km: 1.5,
+        // JPL SBDB solution 55 (21 October 2026), with the epoch moved to
+        // perihelion, 2025 October 29.44 TDB.
+        motion: Motion::Orbit(OrbitSpec::Classical { a: -0.263_88, e: 6.123_5, i: 175.24, node: 323.03, peri: 128.80, m: 0.0, epoch: 2025.825_99 }),
+        // From the light curve before perihelion; later estimates differ.
+        spin: Spin::Simple { hours: 16.16 },
+        look: Look {
+            color: [0.3, 0.27, 0.25],
+            color2: [0.2, 0.18, 0.17],
+            shape: [1.0, 0.8, 0.85],
+            bumpy: 0.2,
+            craters: 0.3,
+            dot: [0.75, 0.9, 1.0],
+            ..Look::ROCK
+        },
+        stats: &[
+            ("Discovered", "1 July 2025, ATLAS survey, Chile"),
+            ("Closest to Sun", "1.36 AU, 29 October 2025"),
+            ("Closest to Earth", "about 1.8 AU, December 2025"),
+            ("Speed far from the Sun", "about 58 km/s"),
+            ("Nucleus", "under 5.6 km across; not resolved"),
+            ("Orbit", "hyperbolic (e = 6.1): it will not return"),
+        ],
+        facts: &[
+            fact("3I/ATLAS was first reported on 1 July 2025 by the ATLAS survey telescope at Río Hurtado in Chile, when it was about 4.5 AU from the Sun — the third object from beyond the Solar System ever seen passing through, after 1I/ʻOumuamua and 2I/Borisov.", NASA),
+            fact("It rounded the Sun on 29 October 2025 at 1.36 AU, just inside Mars's orbit, and passed about 1.8 AU from Earth in December 2025. Its orbit is so open (eccentricity 6.1) that the Sun's gravity cannot hold it: it is now heading back out, never to return.", JPL),
+            fact("Far from the Sun it moves at about 58 km/s relative to it — more than twice ʻOumuamua's 26 km/s — so it crosses the planets' region in a few years. On 16 March 2026 it passed 0.36 AU from Jupiter.", JPL),
+            fact("JWST found its coma unusually rich in carbon dioxide (August 2025), and NASA's SPHEREx saw carbon dioxide, water and dust. As it passed 30 million km from Mars in early October 2025, ESA's ExoMars orbiter and NASA's orbiters and Perseverance rover photographed it from the planet.", "NASA / ESA"),
+            fact("1I/ʻOumuamua, the first interstellar object found, was spotted by Pan-STARRS in Hawaii on 19 October 2017, already on its way out after passing 0.26 AU from the Sun in September. Up to about 400 m long and perhaps ten times longer than wide, it showed no coma at all; its name is Hawaiian for 'a messenger from afar arriving first'.", NASA),
+            fact("2I/Borisov, found by the amateur astronomer Gennady Borisov in Crimea on 30 August 2019, behaved like an ordinary comet, with a coma and tail and a nucleus under a kilometre across; it passed 2.0 AU from the Sun on 8 December 2019.", "NASA / ESA Hubble"),
+        ],
+        ideas: &[
+            cited(Debated, "What was ʻOumuamua? It sped up slightly as it left, like a comet, but showed no visible gas or dust. The leading explanation is gas, such as hydrogen, escaping from its ice; claims that it was an alien craft are not supported by the evidence.", "Bergner & Seligman, Nature (2023)"),
+            cited(Open, "How many interstellar objects pass through unseen? Three have been caught in eight years, each by chance. Simulations suggest the Rubin Observatory's deep, fast survey of the southern sky could catch anywhere from a few to tens of ʻOumuamua-sized objects a year — or almost none, depending on how many small ones there are.", "Marčeta & Seligman, Planetary Science Journal (2023)"),
+        ],
+        missions: &["None: no spacecraft could catch it. Observed by telescopes on Earth, by JWST and Hubble, and by spacecraft at Mars"],
+    },
     // ------------------------------------------------------------ spacecraft
     Body {
         id: "new-horizons",
@@ -1680,7 +1730,6 @@ pub static BODIES: &[Body] = &[
         ],
         ideas: &[
             idea(Debated, "What shape is the heliosphere? The classic picture is a comet-like bubble with a long tail; some models and data suggest a shorter, rounder or even croissant-like shape. The shells drawn here are illustrative."),
-            idea(Debated, "What was ʻOumuamua? It sped up slightly as it left, like a comet, but showed no visible gas or dust. The leading explanation is gas, such as hydrogen, escaping from its ice; claims that it was an alien craft are not supported by the evidence."),
         ],
         missions: &["Voyager 1 & 2 (NASA, in situ)", "IBEX (NASA, 2008–)", "IMAP (NASA, 2025–)"],
     },

@@ -16,10 +16,11 @@ Written in Rust, compiled to WebAssembly, drawn with WebGL2.
 
 ## What is in it
 
-- **39 objects**: the Sun; the eight planets; the Moon, Phobos, Deimos, the four Galilean moons,
+- **40 objects**: the Sun; the eight planets; the Moon, Phobos, Deimos, the four Galilean moons,
   Mimas, Enceladus, Titan, Miranda, Triton and Charon; Ceres, Vesta, Pluto, Haumea, Makemake, Eris,
-  Arrokoth and Sedna; Halley's Comet; Voyager 1, Voyager 2 and New Horizons; the asteroid belt, the
-  Kuiper belt, the heliosphere and the Oort cloud; and the hypothetical Planet Nine.
+  Arrokoth and Sedna; Halley's Comet and the interstellar comet 3I/ATLAS; Voyager 1, Voyager 2 and
+  New Horizons; the asteroid belt, the Kuiper belt, the heliosphere and the Oort cloud; and the
+  hypothetical Planet Nine.
 - **Real positions.** Planets are placed for the current date (or any date from 1800 to 2050, by
   running time forwards or backwards with the time controls; at either end of that range the clock
   stops and says so) from NASA/JPL's approximate planetary elements, and smaller bodies from
@@ -34,7 +35,8 @@ Written in Rust, compiled to WebAssembly, drawn with WebGL2.
   other moons and dwarf planets (Io's volcanoes, Europa's cracks, Enceladus's tiger stripes,
   Pluto's heart, Charon's red pole and more); Earth's night lights, clouds and ocean glint; ring
   shadows on Saturn and Saturn's shadow on its rings; eclipses cast by moons; atmospheres seen
-  edge-on; Halley's tail when it nears the Sun; the Milky Way in its true place on the sky.
+  edge-on; the tails of Halley and 3I/ATLAS when they near the Sun; the Milky Way in its true place
+  on the sky.
 - **A journal**: fly close to an object (or arrive at a region) to chart it; progress is kept in
   the browser.
 

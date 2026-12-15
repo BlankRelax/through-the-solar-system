@@ -6,7 +6,7 @@ use crate::belts;
 use crate::camera::Camera;
 use crate::catalog::{Kind, Motion, OrbitSpec, Shade, Spin, BODIES};
 use crate::mesh;
-use crate::sim::Sim;
+use crate::sim::{self, Sim};
 use glam::{DVec3, Mat3, Vec3};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -36,6 +36,8 @@ struct OrbitLine {
     days: f64,
     /// True for an orbit that never changes shape, so is never recomputed.
     fixed: bool,
+    /// False for a hyperbola, drawn as an open arc.
+    closed: bool,
 }
 
 /// Simulated days an orbit line may lag the date before it is recomputed.
@@ -58,14 +60,17 @@ fn orbit_is_fixed(i: usize) -> bool {
 }
 
 /// Points around body `i`'s orbit as it is now (display units, relative to
-/// the body it circles), and which body that is.
-fn orbit_points(sim: &Sim, i: usize) -> Option<(Vec<DVec3>, usize)> {
+/// the body it circles), which body that is, and whether the line closes.
+/// An unbound orbit is drawn from where the body is at the start of the
+/// game's dates to where it is at their end.
+fn orbit_points(sim: &Sim, i: usize) -> Option<(Vec<DVec3>, usize, bool)> {
     let b = &BODIES[i];
     match b.motion {
         Motion::Orbit(_) => {
             let n = if b.kind == Kind::Planet { 512 } else { 1024 };
-            let path = sim.kepler[i]?.path(sim.days, n);
-            Some((path.into_iter().map(astro::to_display).collect(), 0))
+            let kepler = sim.kepler[i]?;
+            let path = if kepler.is_bound() { kepler.path(sim.days, n) } else { kepler.arc(sim::FIRST_DAY, sim::LAST_DAY, n) };
+            Some((path.into_iter().map(astro::to_display).collect(), 0, kepler.is_bound()))
         }
         Motion::Moon { .. } | Motion::Lunar => {
             let p = sim.parent[i]?;
@@ -80,7 +85,7 @@ fn orbit_points(sim: &Sim, i: usize) -> Option<(Vec<DVec3>, usize)> {
                     (e1 * t.cos() + e2 * t.sin()) * d
                 })
                 .collect();
-            Some((pts, p))
+            Some((pts, p, true))
         }
         _ => None,
     }
@@ -328,7 +333,7 @@ impl Renderer {
     /// orbits precess, the Moon's node regresses), reusing its buffer.
     fn update_orbit(&mut self, i: usize, sim: &Sim) {
         let gl = &self.gl;
-        let Some((pts, around)) = orbit_points(sim, i) else { return };
+        let Some((pts, around, closed)) = orbit_points(sim, i) else { return };
         let flat: Vec<f32> = pts.iter().flat_map(|p| [p.x as f32, p.y as f32, p.z as f32]).collect();
         let count = pts.len() as i32;
         match &mut self.orbits[i] {
@@ -347,7 +352,7 @@ impl Renderer {
                 gl.enable_vertex_attrib_array(0);
                 gl.vertex_attrib_pointer_with_i32(0, 3, GL::FLOAT, false, 12, 0);
                 gl.bind_vertex_array(None);
-                *slot = Some(OrbitLine { vao, buf, count, around, days: sim.days, fixed: orbit_is_fixed(i) });
+                *slot = Some(OrbitLine { vao, buf, count, around, days: sim.days, fixed: orbit_is_fixed(i), closed });
             }
         }
     }
@@ -490,7 +495,7 @@ impl Renderer {
                 self.line.v3(gl, "u_origin", rel(around));
                 self.line.f4(gl, "u_color", color);
                 gl.bind_vertex_array(Some(&line.vao));
-                gl.draw_arrays(GL::LINE_LOOP, 0, line.count);
+                gl.draw_arrays(if line.closed { GL::LINE_LOOP } else { GL::LINE_STRIP }, 0, line.count);
             }
         }
 

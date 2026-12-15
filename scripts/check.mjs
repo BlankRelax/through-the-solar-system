@@ -151,7 +151,8 @@ const ids = process.argv.slice(2);
 const stops = ids.length ? ids : ['sun', 'earth', 'moon', 'mars', 'jupiter', 'io', 'saturn', 'titan', 'uranus', 'neptune', 'pluto', 'asteroid-belt', 'kuiper-belt', 'heliosphere', 'oort-cloud'];
 for (const [n, id] of stops.entries()) {
   const ok = await evaluate(`(() => {
-    const b = [...document.querySelectorAll('.tss-label')].find(l => l.getAttribute('aria-label').toLowerCase().replace(/^the /, '').startsWith(${JSON.stringify(id.replace(/-/g, ' '))}));
+    const plain = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/^the /, '');
+    const b = [...document.querySelectorAll('.tss-label')].find(l => plain(l.getAttribute('aria-label')).startsWith(${JSON.stringify(id.replace(/-/g, ' '))}));
     const i = b ? b.dataset.action.split(':')[1] : null;
     if (i === null) return false;
     const fly = document.createElement('button');

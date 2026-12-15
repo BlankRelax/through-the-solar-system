@@ -306,6 +306,43 @@ mod tests {
     }
 
     #[test]
+    fn the_interstellar_comet_follows_its_hyperbola() {
+        // JPL Horizons for 3I/ATLAS: discovered 1 July 2025 at 4.51 AU from
+        // the Sun; perihelion 29 October 2025 at 1.36 AU; about 1.8 AU from
+        // Earth on 19 December 2025; 0.36 AU from Jupiter on 16 March 2026;
+        // 14.4 AU out on 15 December 2026.
+        let (comet, earth, jupiter) = (index_of("3i-atlas").unwrap(), index_of("earth").unwrap(), index_of("jupiter").unwrap());
+        let at = |jd: f64| Sim::new(jd - 2_451_545.0);
+        let r = |jd| at(jd).states[comet].au.length();
+        assert!((r(2_460_857.5) - 4.514).abs() < 0.02, "discovery: {}", r(2_460_857.5));
+        assert!((r(2_461_389.5) - 14.37).abs() < 0.05, "now: {}", r(2_461_389.5));
+        let (mut best, mut at_jd) = (f64::MAX, 0.0);
+        for k in -200..=200 {
+            let jd = 2_460_977.94 + k as f64 * 0.1;
+            if r(jd) < best {
+                (best, at_jd) = (r(jd), jd);
+            }
+        }
+        assert!((at_jd - 2_460_977.94).abs() < 0.3 && (best - 1.356).abs() < 0.01, "perihelion {at_jd} {best}");
+        let from = |i: usize, jd: f64| {
+            let sim = at(jd);
+            (sim.states[comet].au - sim.states[i].au).length()
+        };
+        assert!((from(earth, 2_461_028.5) - 1.80).abs() < 0.03, "earth: {}", from(earth, 2_461_028.5));
+        assert!((from(jupiter, 2_461_115.5) - 0.358).abs() < 0.03, "jupiter: {}", from(jupiter, 2_461_115.5));
+        // It is drawn on its line: the arc's ends are where it is at the
+        // ends of the game's dates, and its direction of travel is outward now.
+        let arc = sim_kepler(comet).arc(FIRST_DAY, LAST_DAY, 9);
+        assert!((arc[0] - at(FIRST_DAY + 2_451_545.0).states[comet].au).length() < 1e-6);
+        assert!((arc[8] - at(LAST_DAY + 2_451_545.0).states[comet].au).length() < 1e-6);
+        assert!(arc[0].length() > 2_000.0 && arc[8].length() > 250.0, "{} {}", arc[0].length(), arc[8].length());
+    }
+
+    fn sim_kepler(i: usize) -> Kepler {
+        Sim::new(0.0).kepler[i].unwrap()
+    }
+
+    #[test]
     fn voyagers_cross_the_heliopause_where_they_did() {
         // The heliosphere's facts: Voyager 1 crossed at 121.6 AU on 25 August
         // 2012, Voyager 2 at about 119 AU on 5 November 2018.

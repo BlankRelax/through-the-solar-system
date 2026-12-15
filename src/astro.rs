@@ -178,10 +178,11 @@ pub struct Kepler {
 impl Kepler {
     /// From classical elements valid at `epoch_year`: semi-major axis [AU],
     /// eccentricity, inclination, node, argument of perihelion and mean
-    /// anomaly [deg]. The mean motion follows from Kepler's third law.
+    /// anomaly [deg]. The mean motion follows from Kepler's third law. An
+    /// unbound orbit (e > 1) has a negative semi-major axis, as JPL gives it.
     pub fn classical(a: f64, e: f64, i: f64, node: f64, peri: f64, mean_anomaly: f64, epoch_year: f64) -> Self {
         let lp = node + peri;
-        let n_per_century = 360.0 / a.powf(1.5) * 100.0;
+        let n_per_century = 360.0 / a.abs().powf(1.5) * 100.0;
         let centuries = (epoch_year - 2000.0) / 100.0;
         let l0 = mean_anomaly + lp - n_per_century * centuries;
         Kepler { at_j2000: [a, e, i, l0, lp, node], per_century: [0.0, 0.0, 0.0, n_per_century, 0.0, 0.0] }
@@ -196,19 +197,44 @@ impl Kepler {
         el
     }
 
+    /// Whether the orbit closes: an ellipse rather than a hyperbola.
+    pub fn is_bound(&self) -> bool {
+        self.at_j2000[1] < 1.0
+    }
+
     /// Heliocentric ecliptic position in AU.
     pub fn position(&self, days: f64) -> DVec3 {
-        let [a, e, i, l, lp, node] = self.elements(days);
-        let m = wrap_pi((l - lp).to_radians());
-        point_on_orbit(a, e, i, node, lp - node, solve_kepler(m, e))
+        let [a, e, i, _, lp, node] = self.elements(days);
+        point_on_orbit(a, e, i, node, lp - node, self.anomaly(days))
+    }
+
+    /// Eccentric anomaly (hyperbolic, for an unbound orbit) at `days`.
+    fn anomaly(&self, days: f64) -> f64 {
+        let [_, e, _, l, lp, _] = self.elements(days);
+        let m = (l - lp).to_radians();
+        if e < 1.0 {
+            solve_kepler(wrap_pi(m), e)
+        } else {
+            solve_hyperbolic(m, e)
+        }
     }
 
     /// `n` points around the whole orbit as it is at `days`, evenly spaced in
     /// eccentric anomaly (denser near perihelion, where the orbit bends most).
+    /// For a bound orbit only; see `arc` for a hyperbola.
     pub fn path(&self, days: f64, n: usize) -> Vec<DVec3> {
         let [a, e, i, _, lp, node] = self.elements(days);
         let (p, q) = orbit_axes(i, node, lp - node);
         (0..n).map(|k| point_on_axes(a, e, p, q, TAU * k as f64 / n as f64)).collect()
+    }
+
+    /// `n` points along the orbit from where the body is at `from_days` to
+    /// where it is at `to_days`: the part of a hyperbola worth drawing.
+    pub fn arc(&self, from_days: f64, to_days: f64, n: usize) -> Vec<DVec3> {
+        let [a, e, i, _, lp, node] = self.elements(from_days);
+        let (p, q) = orbit_axes(i, node, lp - node);
+        let (h0, h1) = (self.anomaly(from_days), self.anomaly(to_days));
+        (0..n).map(|k| point_on_axes(a, e, p, q, h0 + (h1 - h0) * k as f64 / (n - 1).max(1) as f64)).collect()
     }
 }
 
@@ -229,6 +255,21 @@ pub fn solve_kepler(m: f64, e: f64) -> f64 {
     ea
 }
 
+/// Hyperbolic eccentric anomaly for a mean anomaly (radians, unwrapped) and
+/// e > 1, by Newton's method on M = e sinh H − H.
+pub fn solve_hyperbolic(m: f64, e: f64) -> f64 {
+    // Start from the large-|H| asymptote, which also serves near perihelion.
+    let mut h = (2.0 * m.abs() / e + 1.8).ln().copysign(m);
+    for _ in 0..60 {
+        let step = (e * h.sinh() - h - m) / (e * h.cosh() - 1.0);
+        h -= step;
+        if step.abs() < 1e-13 {
+            break;
+        }
+    }
+    h
+}
+
 /// The orbit's axes in the ecliptic frame: `p` toward perihelion and `q` a
 /// quarter turn on in the direction of motion. They are fixed along an
 /// orbit, so a whole path shares one pair.
@@ -242,9 +283,14 @@ fn orbit_axes(i_deg: f64, node_deg: f64, peri_deg: f64) -> (DVec3, DVec3) {
     )
 }
 
-/// The point at eccentric anomaly `ea` on the orbit with axes `p`, `q`.
+/// The point at eccentric anomaly `ea` on the orbit with axes `p`, `q`. On
+/// a hyperbola (e > 1, a < 0) `ea` is the hyperbolic anomaly.
 fn point_on_axes(a: f64, e: f64, p: DVec3, q: DVec3, ea: f64) -> DVec3 {
-    p * (a * (ea.cos() - e)) + q * (a * (1.0 - e * e).sqrt() * ea.sin())
+    if e < 1.0 {
+        p * (a * (ea.cos() - e)) + q * (a * (1.0 - e * e).sqrt() * ea.sin())
+    } else {
+        p * (a * (ea.cosh() - e)) + q * (-a * (e * e - 1.0).sqrt() * ea.sinh())
+    }
 }
 
 fn point_on_orbit(a: f64, e: f64, i_deg: f64, node_deg: f64, peri_deg: f64, ea: f64) -> DVec3 {
@@ -404,6 +450,32 @@ mod tests {
                 assert!((ea - e * ea.sin() - m).abs() < 1e-9, "e={e} m={m}");
             }
         }
+    }
+
+    #[test]
+    fn hyperbolic_solver_and_orbit() {
+        for &e in &[1.05, 1.2, 3.36, 6.12] {
+            for k in -40..=40 {
+                let m = k as f64 * 0.9;
+                let h = solve_hyperbolic(m, e);
+                assert!((e * h.sinh() - h - m).abs() < 1e-9, "e={e} m={m}");
+            }
+        }
+        // A hyperbola with q = 1.5 AU, perihelion at the epoch: closest then,
+        // symmetric about it, and with the speed of an unbound orbit far out.
+        let k = Kepler::classical(-0.5, 4.0, 10.0, 40.0, 70.0, 0.0, 2020.0);
+        assert!(!k.is_bound());
+        let t0 = days_from_year(2020.0);
+        let r = |dt: f64| k.position(t0 + dt).length();
+        assert!((r(0.0) - 1.5).abs() < 1e-9 && r(30.0) > 1.5 && r(-30.0) > 1.5);
+        assert!((r(100.0) - r(-100.0)).abs() < 1e-6);
+        let v_inf_au_per_day = (k.position(t0 + 5000.0) - k.position(t0 + 4000.0)).length() / 1000.0;
+        let expected = 0.017_202 / 0.5_f64.sqrt(); // sqrt(GM/|a|), with GM = k² AU³/day²
+        assert!((v_inf_au_per_day - expected).abs() / expected < 0.01, "{v_inf_au_per_day} {expected}");
+        // The arc runs from where it was to where it will be.
+        let arc = k.arc(t0 - 1000.0, t0 + 2000.0, 7);
+        assert!((arc[0] - k.position(t0 - 1000.0)).length() < 1e-9);
+        assert!((arc[6] - k.position(t0 + 2000.0)).length() < 1e-9);
     }
 
     #[test]
