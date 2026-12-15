@@ -248,10 +248,12 @@ impl Sim {
     pub fn view_distance(&self, i: usize) -> f64 {
         let b = &BODIES[i];
         let r = self.states[i].radius;
-        match b.motion {
-            Motion::Sun => r * 5.0,
-            Motion::Probe { .. } => r * 9.0,
-            _ if b.look.rings.is_some() => r * 5.5,
+        match (b.motion, b.look.rings) {
+            (Motion::Sun, _) => r * 5.0,
+            (Motion::Probe { .. }, _) => r * 9.0,
+            // Far enough back to take in the rings, however wide they reach
+            // (Quaoar's lie at 7.5 radii; the planets' views are unchanged).
+            (_, Some(rings)) => r * 5.5_f64.max(2.15 * f64::from(rings.outer)),
             _ => (r * 4.0).max(0.12),
         }
     }
@@ -277,6 +279,9 @@ mod tests {
         assert!((r("halley") - 35.0).abs() < 1.5, "halley {}", r("halley"));
         assert!((r("makemake") - 52.6).abs() < 1.0, "makemake {}", r("makemake"));
         assert!((r("haumea") - 50.0).abs() < 1.5, "haumea {}", r("haumea"));
+        // JPL Horizons, 2025 Jan 1: (6.854, -41.686, 5.931) AU.
+        let quaoar = sim.states[index_of("quaoar").unwrap()].au;
+        assert!((quaoar - DVec3::new(6.854, -41.686, 5.931)).length() < 0.05, "quaoar {quaoar}");
         let jupiter = r("jupiter");
         assert!((4.9..5.5).contains(&jupiter));
     }

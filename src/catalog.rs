@@ -1455,6 +1455,51 @@ pub static BODIES: &[Body] = &[
         missions: &["New Horizons (NASA, flyby 2019)"],
     },
     Body {
+        id: "quaoar",
+        name: "Quaoar",
+        kind: Kind::Tno,
+        parent: Some("sun"),
+        tagline: "A large Kuiper belt world with rings where rings should not be able to exist.",
+        radius_km: 543.0,
+        // JPL SBDB solution of 9 October 2026, epoch 2026 September 9.
+        motion: Motion::Orbit(OrbitSpec::Classical { a: 43.156, e: 0.035_2, i: 7.99, node: 188.92, peri: 163.21, m: 292.85, epoch: 2026.435_3 }),
+        spin: Spin::Simple { hours: 17.68 },
+        look: Look {
+            feature: feature::ICY,
+            color: [0.6, 0.46, 0.4],
+            color2: [0.45, 0.33, 0.29],
+            craters: 0.15,
+            shape: [1.0, 0.88, 1.0],
+            // The outer ring, Q1R, at 7.5 radii; the fainter inner ring at
+            // 4.6 radii is too thin to draw.
+            rings: Some(Rings { inner: 7.3, outer: 7.65, tex: None, color: [0.8, 0.8, 0.82], opacity: 0.3 }),
+            dot: [0.9, 0.78, 0.7],
+            ..Look::ROCK
+        },
+        stats: &[
+            ("Diameter", "about 1,090 km (under half Pluto's)"),
+            ("Distance from Sun", "43.2 AU average (41.6–44.7)"),
+            ("Year", "about 284 Earth years"),
+            ("Day", "17.7 hours"),
+            ("Moons", "Weywot, and a tiny second moon reported in 2025"),
+            ("Rings", "2, about 2,520 and 4,060 km from the centre"),
+            ("Discovered", "2002, Trujillo and Brown"),
+        ],
+        facts: &[
+            fact("Quaoar was found in June 2002 by Chad Trujillo and Michael Brown at Palomar Observatory, the largest body found in the Solar System since Pluto in 1930. Hubble first measured it at about 1,300 km across; stellar occultations have since trimmed that to about 1,090 km.", "NASA / ESA Hubble; Pereira et al., A&A (2023)"),
+            fact("When Quaoar passed in front of stars between 2018 and 2021 it revealed a dense ring about 4,100 km from its centre — 7.4 times its radius, far outside the Roche limit, where ring material should long ago have gathered into a moon.", "Morgado et al., Nature (2023)"),
+            fact("A second, fainter ring about 2,520 km out was found in an occultation in August 2022. Both rings sit near spin–orbit resonances with Quaoar's 17.7-hour rotation, which may be what holds them in place.", "Pereira et al., A&A (2023)"),
+            fact("Its moon Weywot circles it every 12.4 days about 14,500 km out. The names come from the Tongva people of the Los Angeles area, for whom Quaoar is the creator god and Weywot his son, the god of the sky.", "Fraser & Brown, ApJ Letters (2010); IAU Minor Planet Center"),
+            fact("JWST spectra show water ice, methane, ethane and carbon dioxide on its surface. The light hydrocarbons are what radiation makes of methane, so methane must still be reaching the surface from inside.", "Emery et al., Icarus (2024)"),
+            fact("A tiny second moon, orbiting roughly every 3.6 days close to the rings, was detected when it briefly blocked a star; it has not been seen again, even by JWST.", "Proudfoot et al., Astrophysical Journal Letters (2025)"),
+        ],
+        ideas: &[
+            idea(Open, "Why have Quaoar's rings not clumped into moons? They orbit well outside the Roche limit, where loose material normally gathers into satellites. Perhaps very cold, hard ice grains bounce apart instead of sticking, and the spin–orbit resonances with Quaoar keep the rings confined."),
+            cited(Speculative, "The rings and the small inner moon may be what is left of a broad disc of collision debris around Quaoar that has since spread, clumped and thinned.", "Proudfoot et al., Astrophysical Journal Letters (2025)"),
+        ],
+        missions: &["None yet: studied by telescopes"],
+    },
+    Body {
         id: "haumea",
         name: "Haumea",
         kind: Kind::DwarfPlanet,
