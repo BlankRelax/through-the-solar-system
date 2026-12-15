@@ -19,6 +19,7 @@ uniform sampler2D u_tex2;  // clouds
 uniform vec3 u_color;
 uniform vec3 u_color2;
 uniform float u_craters;
+uniform float u_detail;    // the body's size on screen, 0–1: a small disc skips its finest noise
 uniform vec3 u_sun;        // Sun centre relative to the camera (moved for moons, see render.rs)
 uniform float u_sunAngular; // the Sun's angular radius from this body, radians
 uniform float u_sunlight;  // how much of the Sun a moon sees past its planet, 0–1
@@ -43,11 +44,16 @@ vec3 dirAt(float latDeg, float lonDeg) {
   return vec3(cos(la) * cos(lo), sin(la), -cos(la) * sin(lo));
 }
 
+// The smallest craters and the finest colour noise are a pixel or two across
+// on a disc under about 50 px, so they fade out as a body shrinks and their
+// cost (a third of the noise per fragment) is skipped altogether below that.
+float fine() { return smoothstep(0.3, 0.6, u_detail); }
+
 float height(vec3 p) {
   float h = 0.0;
   if (u_craters > 0.0) {
-    h = (craterLayer(p, 2.6, u_seed) * 0.9 + craterLayer(p, 6.0, u_seed + 3.1) * 0.5
-       + craterLayer(p, 14.0, u_seed + 9.7) * 0.25) * u_craters;
+    h = (craterLayer(p, 2.6, u_seed) * 0.9 + craterLayer(p, 6.0, u_seed + 3.1) * 0.5) * u_craters;
+    if (u_detail > 0.3) h += craterLayer(p, 14.0, u_seed + 9.7) * 0.25 * u_craters * fine();
   }
   if (u_feature == 7) {  // Mimas: Herschel crater, 139 km across, at 1.7 S 111.8 W
     // on the leading hemisphere (longitudes here run east: 111.8 W = 248.2 E)
@@ -65,7 +71,7 @@ float height(vec3 p) {
 
 vec3 surface(vec3 p, float h) {
   float n = fbm(p * 2.2 + u_seed);
-  float n2 = fbm(p * 8.0 + u_seed * 1.3);
+  float n2 = u_detail > 0.3 ? fbm(p * 8.0 + u_seed * 1.3) * fine() : 0.0;
   float lat = asin(clamp(p.y, -1.0, 1.0));
   float lon = atan(-p.z, p.x);
   vec3 col = mix(u_color2, u_color, smoothstep(-0.35, 0.35, n + 0.35 * n2));

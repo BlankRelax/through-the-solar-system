@@ -669,6 +669,9 @@ impl Renderer {
         pr.rgb(gl, "u_color", look.color);
         pr.rgb(gl, "u_color2", look.color2);
         pr.f1(gl, "u_craters", look.craters);
+        // The body's radius on screen in CSS px: a small disc skips its finest noise.
+        let px = st.radius * s.cam.pixels_per_unit(1.0, s.height) / (center.length() as f64).max(1e-9);
+        pr.f1(gl, "u_detail", (px / 160.0).clamp(0.0, 1.0) as f32);
         pr.f1(gl, "u_bumpy", look.bumpy);
         pr.f1(gl, "u_seed", i as f32 * 7.13);
         pr.f4(gl, "u_atmo", look.atmosphere);
