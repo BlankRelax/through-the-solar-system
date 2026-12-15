@@ -66,7 +66,9 @@ the real ones.
 | Esc | Close a panel, or stop and fly freely |
 
 The flight keys go by position, so the same cluster works on an AZERTY or Dvorak keyboard; the
-other shortcuts go by the letter on the key.
+other shortcuts go by the letter on the key, except that a key in the flight cluster always flies
+(on a Dvorak keyboard the W key is marked ",", and on Colemak the F key is marked T): the buttons
+do the rest.
 
 ## Building
 

@@ -320,9 +320,12 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
         }
         if !frame_root.is_connected() {
             // The container has left the page: the game stops, once this
-            // callback has returned (it cannot free itself from inside).
-            let root = frame_root.clone();
-            let later = Closure::once_into_js(move || stop(root));
+            // callback has returned (it cannot free itself from inside). It
+            // is picked out by its own identity, not its container, in case
+            // the page has put the element back and started a new game in
+            // it by then.
+            let me = next.clone();
+            let later = Closure::once_into_js(move || retire(|game| me.ptr_eq(&Rc::downgrade(&game.tick))));
             win.set_timeout_with_callback_and_timeout_and_arguments_0(later.unchecked_ref(), 0).ok();
             return;
         }
