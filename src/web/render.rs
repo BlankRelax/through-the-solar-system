@@ -4,7 +4,7 @@ use super::gl::{self, Program, NOISE};
 use crate::astro;
 use crate::belts;
 use crate::camera::Camera;
-use crate::catalog::{Kind, Motion, Shade, BODIES};
+use crate::catalog::{Kind, Motion, OrbitSpec, Shade, Spin, BODIES};
 use crate::mesh;
 use crate::sim::Sim;
 use glam::{DVec3, Mat3, Vec3};
@@ -12,11 +12,13 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 use wasm_bindgen::closure::Closure;
-use wasm_bindgen::JsCast;
+use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{HtmlImageElement, WebGl2RenderingContext as GL, WebGlBuffer, WebGlTexture, WebGlVertexArrayObject};
 
 const NEAR: f32 = 1e-5;
 const FAR: f32 = 1e6;
+/// Floats per marker record: position (3), colour (3), size, shape.
+const MARKER_FLOATS: usize = 8;
 
 struct Mesh {
     vao: WebGlVertexArrayObject,
@@ -30,6 +32,29 @@ struct OrbitLine {
     buf: WebGlBuffer,
     count: i32,
     around: usize,
+    /// The date the line was computed for.
+    days: f64,
+    /// True for an orbit that never changes shape, so is never recomputed.
+    fixed: bool,
+}
+
+/// Simulated days an orbit line may lag the date before it is recomputed.
+const ORBIT_REFRESH_DAYS: f64 = 120.0;
+
+/// Whether body `i`'s orbit line is the same at every date: osculating
+/// elements propagated as a fixed ellipse, or a moon's circle about a planet
+/// whose pole stands still (a locked or Sun-facing parent would carry its
+/// moons' orbits round with it). The planets' JPL elements precess, Halley
+/// changes orbit from return to return, and the Moon's node regresses.
+fn orbit_is_fixed(i: usize) -> bool {
+    let b = &BODIES[i];
+    match b.motion {
+        Motion::Orbit(OrbitSpec::Classical { .. }) => true,
+        Motion::Moon { .. } => {
+            b.parent.and_then(crate::catalog::index_of).is_some_and(|p| !matches!(BODIES[p].spin, Spin::Locked | Spin::FaceSun))
+        }
+        _ => false,
+    }
 }
 
 /// Points around body `i`'s orbit as it is now (display units, relative to
@@ -84,8 +109,11 @@ pub struct Renderer {
     marker: Program,
     glow: Program,
     shell: Program,
+    /// Three spheres, from 16k triangles down to 1k: a body gets the finest
+    /// one its size on screen can show.
     sphere: Mesh,
     sphere_lo: Mesh,
+    sphere_xs: Mesh,
     annulus: Mesh,
     empty: WebGlVertexArrayObject,
     star_points: Mesh,
@@ -95,8 +123,10 @@ pub struct Renderer {
     termination_shock: Mesh,
     heliopause: Mesh,
     orbits: Vec<Option<OrbitLine>>,
-    /// The date the orbit lines were last computed for.
-    orbits_days: Option<f64>,
+    /// False until every orbit line has been built once (all in one frame);
+    /// after that one line a frame is checked and, if it has drifted, redone.
+    orbits_ready: bool,
+    orbit_cursor: usize,
     markers_vao: WebGlVertexArrayObject,
     markers_buf: WebGlBuffer,
     marker_data: Vec<f32>,
@@ -105,6 +135,9 @@ pub struct Renderer {
     white: WebGlTexture,
     black: WebGlTexture,
     pending: Rc<RefCell<Vec<(&'static str, HtmlImageElement)>>>,
+    /// The rejection handler for `HTMLImageElement.decode()`, shared by
+    /// every map so that a failed download is not reported as an error.
+    decode_failed: Closure<dyn FnMut(JsValue)>,
     anisotropy: f32,
 }
 
@@ -154,6 +187,8 @@ impl Renderer {
         let sphere = indexed(&gl, &sv, &si, &[(0, 3), (1, 2)])?;
         let (sv, si) = mesh::sphere(64, 32);
         let sphere_lo = indexed(&gl, &sv, &si, &[(0, 3), (1, 2)])?;
+        let (sv, si) = mesh::sphere(32, 16);
+        let sphere_xs = indexed(&gl, &sv, &si, &[(0, 3), (1, 2)])?;
         let ann = mesh::annulus(256);
         let annulus = Mesh { vao: gl::vertex_array(&gl, &ann, &[(0, 3)], None).ok_or(NO_GL)?, count: ann.len() as i32 / 3 };
         let empty = gl.create_vertex_array().ok_or(NO_GL)?;
@@ -169,13 +204,24 @@ impl Renderer {
 
         let markers_vao = gl.create_vertex_array().ok_or(NO_GL)?;
         gl.bind_vertex_array(Some(&markers_vao));
-        let markers_buf = gl::array_buffer(&gl, &[0.0; 8], GL::DYNAMIC_DRAW).ok_or(NO_GL)?;
+        // Room for every body's dot and selection ring; refilled in place each frame.
+        let markers_buf = gl::array_buffer(&gl, &vec![0.0; BODIES.len() * 2 * MARKER_FLOATS], GL::DYNAMIC_DRAW).ok_or(NO_GL)?;
         for (loc, n, off) in [(0u32, 3, 0), (1, 4, 12), (2, 1, 28)] {
             gl.enable_vertex_attrib_array(loc);
             gl.vertex_attrib_pointer_with_i32(loc, n, GL::FLOAT, false, 32, off);
             gl.vertex_attrib_divisor(loc, 1); // one record per marker (instance)
         }
         gl.bind_vertex_array(None);
+
+        // Texture units never change, so the samplers are set once.
+        planet.bind(&gl);
+        for (unit, name) in ["u_tex0", "u_tex1", "u_tex2", "u_ringTex"].into_iter().enumerate() {
+            planet.i1(&gl, name, unit as i32);
+        }
+        ring.bind(&gl);
+        ring.i1(&gl, "u_ringTex", 0);
+        sky.bind(&gl);
+        sky.i1(&gl, "u_tex", 0);
 
         let mut children = vec![Vec::new(); BODIES.len()];
         for (i, b) in BODIES.iter().enumerate() {
@@ -213,6 +259,7 @@ impl Renderer {
             shell,
             sphere,
             sphere_lo,
+            sphere_xs,
             annulus,
             empty,
             star_points,
@@ -222,7 +269,8 @@ impl Renderer {
             termination_shock,
             heliopause,
             orbits: (0..BODIES.len()).map(|_| None).collect(),
-            orbits_days: None,
+            orbits_ready: false,
+            orbit_cursor: 0,
             markers_vao,
             markers_buf,
             marker_data: Vec::new(),
@@ -231,77 +279,101 @@ impl Renderer {
             white,
             black,
             pending: Rc::new(RefCell::new(Vec::new())),
+            decode_failed: Closure::new(|_: JsValue| {}),
             anisotropy,
             gl,
         })
     }
 
-    /// Starts downloading the texture maps; each appears once it arrives.
+    /// Starts downloading the texture maps; each appears once it has arrived
+    /// and been decoded. Decoding happens off the main thread, so no frame
+    /// pays for unpacking a 2048 × 1024 map.
     pub fn load_textures(&self, url_for: impl Fn(&str) -> String) {
         for name in texture_names() {
             let Ok(img) = HtmlImageElement::new() else { continue };
             let pending = self.pending.clone();
             let loaded = img.clone();
             // Frees itself once it has run, instead of leaking.
-            let onload = Closure::once_into_js(move || pending.borrow_mut().push((name, loaded)));
-            img.set_onload(Some(onload.unchecked_ref()));
+            let decoded = Closure::once_into_js(move |_: JsValue| pending.borrow_mut().push((name, loaded)));
             img.set_src(&url_for(name));
+            // A map that cannot be fetched or decoded is simply never
+            // uploaded, and the body keeps its procedural surface.
+            then(&img.decode(), &decoded, self.decode_failed.as_ref());
         }
     }
 
+    /// Uploads one decoded texture a frame: each upload with its mipmaps
+    /// takes a few milliseconds, and most maps arrive within the same second.
     fn upload_textures(&mut self) {
-        let ready: Vec<_> = self.pending.borrow_mut().drain(..).collect();
-        for (name, img) in ready {
-            let wrap = if name.contains("ring") { GL::CLAMP_TO_EDGE } else { GL::REPEAT };
-            // A texture that cannot be made (the context is lost) is dropped;
-            // every texture is fetched again when the context comes back.
-            let Some(tex) = gl::image_texture(&self.gl, &img, wrap, self.anisotropy) else { continue };
+        let Some((name, img)) = self.pending.borrow_mut().pop() else { return };
+        let wrap = if name.contains("ring") { GL::CLAMP_TO_EDGE } else { GL::REPEAT };
+        // A texture that cannot be made (the context is lost) is dropped;
+        // every texture is fetched again when the context comes back.
+        if let Some(tex) = gl::image_texture(&self.gl, &img, wrap, self.anisotropy) {
             self.textures.insert(name, tex);
         }
     }
 
-    fn tex(&self, name: Option<&str>, fallback: &WebGlTexture) -> (bool, WebGlTexture) {
+    fn tex<'a>(&'a self, name: Option<&str>, fallback: &'a WebGlTexture) -> (bool, &'a WebGlTexture) {
         match name.and_then(|n| self.textures.get(n)) {
-            Some(t) => (true, t.clone()),
-            None => (false, fallback.clone()),
+            Some(t) => (true, t),
+            None => (false, fallback),
         }
     }
 
-    /// Recomputes the orbit lines for the current date (orbits precess, and
-    /// moons' orbits follow their planets' poles), reusing their buffers.
-    fn update_orbits(&mut self, sim: &Sim) {
+    /// Recomputes body `i`'s orbit line for the current date (planets'
+    /// orbits precess, the Moon's node regresses), reusing its buffer.
+    fn update_orbit(&mut self, i: usize, sim: &Sim) {
         let gl = &self.gl;
-        for (i, slot) in self.orbits.iter_mut().enumerate() {
-            let Some((pts, around)) = orbit_points(sim, i) else { continue };
-            let flat: Vec<f32> = pts.iter().flat_map(|p| [p.x as f32, p.y as f32, p.z as f32]).collect();
-            let count = pts.len() as i32;
-            match slot {
-                Some(line) if line.count == count => {
-                    gl.bind_buffer(GL::ARRAY_BUFFER, Some(&line.buf));
-                    gl.buffer_sub_data_with_i32_and_array_buffer_view(GL::ARRAY_BUFFER, 0, &js_sys::Float32Array::from(flat.as_slice()));
-                    line.around = around;
-                }
-                _ => {
-                    // Without a context nothing can be made; the line is
-                    // tried again at the next refresh.
-                    let Some(vao) = gl.create_vertex_array() else { continue };
-                    gl.bind_vertex_array(Some(&vao));
-                    let Some(buf) = gl::array_buffer(gl, &flat, GL::DYNAMIC_DRAW) else { continue };
-                    gl.enable_vertex_attrib_array(0);
-                    gl.vertex_attrib_pointer_with_i32(0, 3, GL::FLOAT, false, 12, 0);
-                    gl.bind_vertex_array(None);
-                    *slot = Some(OrbitLine { vao, buf, count, around });
-                }
+        let Some((pts, around)) = orbit_points(sim, i) else { return };
+        let flat: Vec<f32> = pts.iter().flat_map(|p| [p.x as f32, p.y as f32, p.z as f32]).collect();
+        let count = pts.len() as i32;
+        match &mut self.orbits[i] {
+            Some(line) if line.count == count => {
+                gl.bind_buffer(GL::ARRAY_BUFFER, Some(&line.buf));
+                gl.buffer_sub_data_with_i32_and_array_buffer_view(GL::ARRAY_BUFFER, 0, &js_sys::Float32Array::from(flat.as_slice()));
+                line.around = around;
+                line.days = sim.days;
+            }
+            slot => {
+                // Without a context nothing can be made; the line is tried
+                // again when its turn comes round.
+                let Some(vao) = gl.create_vertex_array() else { return };
+                gl.bind_vertex_array(Some(&vao));
+                let Some(buf) = gl::array_buffer(gl, &flat, GL::DYNAMIC_DRAW) else { return };
+                gl.enable_vertex_attrib_array(0);
+                gl.vertex_attrib_pointer_with_i32(0, 3, GL::FLOAT, false, 12, 0);
+                gl.bind_vertex_array(None);
+                *slot = Some(OrbitLine { vao, buf, count, around, days: sim.days, fixed: orbit_is_fixed(i) });
             }
         }
-        self.orbits_days = Some(sim.days);
+    }
+
+    /// Keeps the orbit lines current. The first frame builds them all; after
+    /// that one body a frame is checked and redrawn if its orbit has moved
+    /// on, so a refresh never lands on a single frame at high time warp.
+    fn update_orbits(&mut self, sim: &Sim) {
+        if !self.orbits_ready {
+            for i in 0..BODIES.len() {
+                self.update_orbit(i, sim);
+            }
+            self.orbits_ready = true;
+            return;
+        }
+        let i = self.orbit_cursor;
+        self.orbit_cursor = (i + 1) % BODIES.len();
+        let stale = match &self.orbits[i] {
+            Some(line) => !line.fixed && (sim.days - line.days).abs() >= ORBIT_REFRESH_DAYS,
+            None => true,
+        };
+        if stale {
+            self.update_orbit(i, sim);
+        }
     }
 
     pub fn draw(&mut self, s: &Scene) {
         self.upload_textures();
-        if self.orbits_days.is_none_or(|d| (s.sim.days - d).abs() >= 120.0) {
-            self.update_orbits(s.sim);
-        }
+        self.update_orbits(s.sim);
         let gl = self.gl.clone();
         let gl = &gl;
         let (w, h) = ((s.width * s.dpr).round() as i32, (s.height * s.dpr).round() as i32);
@@ -340,7 +412,6 @@ impl Renderer {
             self.sky.f1(gl, "u_intensity", 2.5);
             gl.active_texture(GL::TEXTURE0);
             gl.bind_texture(GL::TEXTURE_2D, Some(t));
-            self.sky.i1(gl, "u_tex", 0);
             gl.bind_vertex_array(Some(&self.empty));
             gl.draw_arrays(GL::TRIANGLES, 0, 3);
         }
@@ -363,10 +434,6 @@ impl Renderer {
         pr.bind(gl);
         pr.m4(gl, "u_viewProj", vp);
         pr.f1(gl, "u_logF", logf);
-        for (unit, name) in ["u_tex0", "u_tex1", "u_tex2", "u_ringTex"].into_iter().enumerate() {
-            pr.i1(gl, name, unit as i32);
-        }
-        gl.bind_vertex_array(Some(&self.sphere.vao));
         let forward = cam.forward();
         let mut ghosts = Vec::new();
         for (i, b) in BODIES.iter().enumerate() {
@@ -376,7 +443,8 @@ impl Renderer {
             }
             let c = st.pos - cam.pos;
             let depth = c.dot(forward);
-            if depth < -st.radius * 2.5 || st.radius * px_per_unit / c.length().max(1e-9) < 0.4 {
+            // Under a pixel across, a body is its marker dot alone.
+            if depth < -st.radius * 2.5 || st.radius * px_per_unit / c.length().max(1e-9) < 1.0 {
                 continue;
             }
             if b.look.shade == Shade::Ghost {
@@ -452,7 +520,6 @@ impl Renderer {
         self.ring.m4(gl, "u_viewProj", vp);
         self.ring.f1(gl, "u_logF", logf);
         self.ring.v3(gl, "u_sun", sun_rel);
-        self.ring.i1(gl, "u_ringTex", 0);
         gl.bind_vertex_array(Some(&self.annulus.vao));
         for (i, b) in BODIES.iter().enumerate() {
             let Some(rings) = b.look.rings else { continue };
@@ -464,7 +531,7 @@ impl Renderer {
             }
             let (has, tex) = self.tex(rings.tex, &self.white);
             gl.active_texture(GL::TEXTURE0);
-            gl.bind_texture(GL::TEXTURE_2D, Some(&tex));
+            gl.bind_texture(GL::TEXTURE_2D, Some(tex));
             self.ring.i1(gl, "u_hasTex", has as i32);
             self.ring.v3(gl, "u_center", rel(st.pos));
             self.ring.m3(gl, "u_basis", basis(st));
@@ -514,7 +581,6 @@ impl Renderer {
         gl.blend_func(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA);
         if !ghosts.is_empty() {
             self.planet.bind(gl);
-            gl.bind_vertex_array(Some(&self.sphere.vao));
             for &i in &ghosts {
                 let st = &s.sim.states[i];
                 self.draw_body(s, i, rel(st.pos), &rel);
@@ -632,12 +698,12 @@ impl Renderer {
             self.marker.f2(gl, "u_viewport", w as f32, h as f32);
             gl.bind_vertex_array(Some(&self.markers_vao));
             gl.bind_buffer(GL::ARRAY_BUFFER, Some(&self.markers_buf));
-            gl.buffer_data_with_array_buffer_view(
+            gl.buffer_sub_data_with_i32_and_array_buffer_view(
                 GL::ARRAY_BUFFER,
+                0,
                 &js_sys::Float32Array::from(self.marker_data.as_slice()),
-                GL::DYNAMIC_DRAW,
             );
-            gl.draw_arrays_instanced(GL::TRIANGLE_STRIP, 0, 4, (self.marker_data.len() / 8) as i32);
+            gl.draw_arrays_instanced(GL::TRIANGLE_STRIP, 0, 4, (self.marker_data.len() / MARKER_FLOATS) as i32);
         }
         gl.bind_vertex_array(None);
         gl.depth_mask(true);
@@ -659,7 +725,7 @@ impl Renderer {
         let (has0, t0) = self.tex(look.tex, &self.white);
         let (_, t1) = self.tex(look.night, &self.black);
         let (_, t2) = self.tex(look.clouds, &self.black);
-        for (unit, t) in [t0, t1, t2].iter().enumerate() {
+        for (unit, t) in [t0, t1, t2].into_iter().enumerate() {
             gl.active_texture(GL::TEXTURE0 + unit as u32);
             gl.bind_texture(GL::TEXTURE_2D, Some(t));
         }
@@ -669,9 +735,18 @@ impl Renderer {
         pr.rgb(gl, "u_color", look.color);
         pr.rgb(gl, "u_color2", look.color2);
         pr.f1(gl, "u_craters", look.craters);
-        // The body's radius on screen in CSS px: a small disc skips its finest noise.
+        // The body's radius on screen in CSS px: a small disc skips its finest
+        // noise, and is drawn with a coarser sphere than its outline can show.
         let px = st.radius * s.cam.pixels_per_unit(1.0, s.height) / (center.length() as f64).max(1e-9);
         pr.f1(gl, "u_detail", (px / 160.0).clamp(0.0, 1.0) as f32);
+        let mesh = if px < 8.0 {
+            &self.sphere_xs
+        } else if px < 48.0 {
+            &self.sphere_lo
+        } else {
+            &self.sphere
+        };
+        gl.bind_vertex_array(Some(&mesh.vao));
         pr.f1(gl, "u_bumpy", look.bumpy);
         pr.f1(gl, "u_seed", i as f32 * 7.13);
         pr.f4(gl, "u_atmo", look.atmosphere);
@@ -704,7 +779,7 @@ impl Renderer {
             let r_eq = (st.radius * look.shape[0] as f64) as f32;
             let (has, t) = self.tex(rings.tex, &self.white);
             gl.active_texture(GL::TEXTURE3);
-            gl.bind_texture(GL::TEXTURE_2D, Some(&t));
+            gl.bind_texture(GL::TEXTURE_2D, Some(t));
             pr.f4(gl, "u_ring", [rings.inner * r_eq, rings.outer * r_eq, rings.opacity, has as i32 as f32]);
             pr.v3(gl, "u_ringNormal", st.frame.y.as_vec3());
         } else {
@@ -716,14 +791,23 @@ impl Renderer {
         if look.lobes.is_empty() {
             pr.v3(gl, "u_scale", shape);
             pr.v3(gl, "u_offset", Vec3::ZERO);
-            gl.draw_elements_with_i32(GL::TRIANGLES, self.sphere.count, GL::UNSIGNED_SHORT, 0);
+            gl.draw_elements_with_i32(GL::TRIANGLES, mesh.count, GL::UNSIGNED_SHORT, 0);
         } else {
             for lobe in look.lobes {
                 pr.v3(gl, "u_scale", Vec3::from(lobe.scale) * r);
                 pr.v3(gl, "u_offset", Vec3::from(lobe.offset) * r);
-                gl.draw_elements_with_i32(GL::TRIANGLES, self.sphere.count, GL::UNSIGNED_SHORT, 0);
+                gl.draw_elements_with_i32(GL::TRIANGLES, mesh.count, GL::UNSIGNED_SHORT, 0);
             }
         }
+    }
+}
+
+/// `promise.then(ok, failed)` with plain JavaScript functions, such as the
+/// self-freeing ones `Closure::once_into_js` makes; js-sys's own `then`
+/// takes only closures that must be kept alive by hand.
+fn then(promise: &js_sys::Promise, ok: &JsValue, failed: &JsValue) {
+    if let Ok(then) = js_sys::Reflect::get(promise, &"then".into()) {
+        then.unchecked_ref::<js_sys::Function>().call2(promise, ok, failed).ok();
     }
 }
 

@@ -1,8 +1,7 @@
-//! Thin helpers over WebGL2: programs with cached uniform locations, buffers,
-//! vertex arrays and textures.
+//! Thin helpers over WebGL2: programs with their uniform locations looked up
+//! once, buffers, vertex arrays and textures.
 
 use glam::{Mat3, Mat4, Vec3};
-use std::cell::RefCell;
 use std::collections::HashMap;
 use web_sys::{
     HtmlImageElement, WebGl2RenderingContext as GL, WebGlBuffer, WebGlProgram, WebGlShader, WebGlTexture, WebGlUniformLocation,
@@ -14,7 +13,9 @@ pub const NOISE: &str = include_str!("shaders/noise.glsl");
 
 pub struct Program {
     prog: WebGlProgram,
-    locs: RefCell<HashMap<&'static str, Option<WebGlUniformLocation>>>,
+    /// Every active uniform, found once after linking: setting one is then
+    /// a single call into the browser, with no handle copied on the way.
+    locs: HashMap<String, WebGlUniformLocation>,
 }
 
 fn compile(gl: &GL, kind: u32, parts: &[&str], name: &str) -> Result<WebGlShader, String> {
@@ -46,51 +47,62 @@ impl Program {
         }
         gl.delete_shader(Some(&v));
         gl.delete_shader(Some(&f));
-        Ok(Program { prog, locs: RefCell::new(HashMap::new()) })
+        let count = gl.get_program_parameter(&prog, GL::ACTIVE_UNIFORMS).as_f64().unwrap_or(0.0) as u32;
+        let mut locs = HashMap::new();
+        for k in 0..count {
+            let Some(info) = gl.get_active_uniform(&prog, k) else { continue };
+            // An array is reported as `u_occ[0]`; it is set by its bare name.
+            let name = info.name();
+            let name = name.strip_suffix("[0]").unwrap_or(&name);
+            if let Some(loc) = gl.get_uniform_location(&prog, name) {
+                locs.insert(name.to_string(), loc);
+            }
+        }
+        Ok(Program { prog, locs })
     }
 
     pub fn bind(&self, gl: &GL) {
         gl.use_program(Some(&self.prog));
     }
 
-    fn loc(&self, gl: &GL, name: &'static str) -> Option<WebGlUniformLocation> {
-        self.locs.borrow_mut().entry(name).or_insert_with(|| gl.get_uniform_location(&self.prog, name)).clone()
+    fn loc(&self, name: &str) -> Option<&WebGlUniformLocation> {
+        self.locs.get(name)
     }
 
-    pub fn f1(&self, gl: &GL, name: &'static str, v: f32) {
-        gl.uniform1f(self.loc(gl, name).as_ref(), v);
+    pub fn f1(&self, gl: &GL, name: &str, v: f32) {
+        gl.uniform1f(self.loc(name), v);
     }
 
-    pub fn f2(&self, gl: &GL, name: &'static str, x: f32, y: f32) {
-        gl.uniform2f(self.loc(gl, name).as_ref(), x, y);
+    pub fn f2(&self, gl: &GL, name: &str, x: f32, y: f32) {
+        gl.uniform2f(self.loc(name), x, y);
     }
 
-    pub fn v3(&self, gl: &GL, name: &'static str, v: Vec3) {
-        gl.uniform3f(self.loc(gl, name).as_ref(), v.x, v.y, v.z);
+    pub fn v3(&self, gl: &GL, name: &str, v: Vec3) {
+        gl.uniform3f(self.loc(name), v.x, v.y, v.z);
     }
 
-    pub fn rgb(&self, gl: &GL, name: &'static str, c: [f32; 3]) {
-        gl.uniform3f(self.loc(gl, name).as_ref(), c[0], c[1], c[2]);
+    pub fn rgb(&self, gl: &GL, name: &str, c: [f32; 3]) {
+        gl.uniform3f(self.loc(name), c[0], c[1], c[2]);
     }
 
-    pub fn f4(&self, gl: &GL, name: &'static str, v: [f32; 4]) {
-        gl.uniform4f(self.loc(gl, name).as_ref(), v[0], v[1], v[2], v[3]);
+    pub fn f4(&self, gl: &GL, name: &str, v: [f32; 4]) {
+        gl.uniform4f(self.loc(name), v[0], v[1], v[2], v[3]);
     }
 
-    pub fn f4v(&self, gl: &GL, name: &'static str, v: &[f32]) {
-        gl.uniform4fv_with_f32_array(self.loc(gl, name).as_ref(), v);
+    pub fn f4v(&self, gl: &GL, name: &str, v: &[f32]) {
+        gl.uniform4fv_with_f32_array(self.loc(name), v);
     }
 
-    pub fn i1(&self, gl: &GL, name: &'static str, v: i32) {
-        gl.uniform1i(self.loc(gl, name).as_ref(), v);
+    pub fn i1(&self, gl: &GL, name: &str, v: i32) {
+        gl.uniform1i(self.loc(name), v);
     }
 
-    pub fn m3(&self, gl: &GL, name: &'static str, m: Mat3) {
-        gl.uniform_matrix3fv_with_f32_array(self.loc(gl, name).as_ref(), false, &m.to_cols_array());
+    pub fn m3(&self, gl: &GL, name: &str, m: Mat3) {
+        gl.uniform_matrix3fv_with_f32_array(self.loc(name), false, &m.to_cols_array());
     }
 
-    pub fn m4(&self, gl: &GL, name: &'static str, m: Mat4) {
-        gl.uniform_matrix4fv_with_f32_array(self.loc(gl, name).as_ref(), false, &m.to_cols_array());
+    pub fn m4(&self, gl: &GL, name: &str, m: Mat4) {
+        gl.uniform_matrix4fv_with_f32_array(self.loc(name), false, &m.to_cols_array());
     }
 }
 

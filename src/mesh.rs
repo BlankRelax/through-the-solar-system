@@ -88,11 +88,11 @@ pub fn stars(count: usize) -> Vec<f32> {
 pub fn heliosphere(nose_au: f64, tail_stretch: f64, segments: u32, rings: u32) -> (Vec<f32>, Vec<u16>) {
     let (unit, idx) = sphere(segments, rings);
     let nose = astro::ecl_to_render(astro::ecliptic_dir(255.4, 5.2));
+    // Point the mesh's +y at the nose.
+    let q = glam::DQuat::from_rotation_arc(DVec3::Y, nose);
     let mut pos = Vec::with_capacity(unit.len() / 5);
     for v in unit.chunks(5) {
-        // Point the mesh's +y at the nose.
         let d = DVec3::new(v[0] as f64, v[1] as f64, v[2] as f64);
-        let q = glam::DQuat::from_rotation_arc(DVec3::Y, nose);
         let dir = q * d;
         let cos_theta = dir.dot(nose);
         let r_au = nose_au * (1.0 + tail_stretch * (1.0 - cos_theta).powf(1.5));

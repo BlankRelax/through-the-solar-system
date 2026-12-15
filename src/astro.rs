@@ -144,6 +144,7 @@ pub fn to_display(p_au: DVec3) -> DVec3 {
 }
 
 /// The inverse of `to_display`.
+#[cfg(test)]
 pub fn from_display(p: DVec3) -> DVec3 {
     let r = p.length();
     if r < 1e-12 {
@@ -206,15 +207,8 @@ impl Kepler {
     /// eccentric anomaly (denser near perihelion, where the orbit bends most).
     pub fn path(&self, days: f64, n: usize) -> Vec<DVec3> {
         let [a, e, i, _, lp, node] = self.elements(days);
-        (0..n).map(|k| point_on_orbit(a, e, i, node, lp - node, TAU * k as f64 / n as f64)).collect()
-    }
-
-    pub fn semi_major_axis(&self) -> f64 {
-        self.at_j2000[0]
-    }
-
-    pub fn period_days(&self) -> f64 {
-        self.at_j2000[0].powf(1.5) * DAYS_PER_YEAR
+        let (p, q) = orbit_axes(i, node, lp - node);
+        (0..n).map(|k| point_on_axes(a, e, p, q, TAU * k as f64 / n as f64)).collect()
     }
 }
 
@@ -235,17 +229,27 @@ pub fn solve_kepler(m: f64, e: f64) -> f64 {
     ea
 }
 
-fn point_on_orbit(a: f64, e: f64, i_deg: f64, node_deg: f64, peri_deg: f64, ea: f64) -> DVec3 {
-    let xp = a * (ea.cos() - e);
-    let yp = a * (1.0 - e * e).sqrt() * ea.sin();
+/// The orbit's axes in the ecliptic frame: `p` toward perihelion and `q` a
+/// quarter turn on in the direction of motion. They are fixed along an
+/// orbit, so a whole path shares one pair.
+fn orbit_axes(i_deg: f64, node_deg: f64, peri_deg: f64) -> (DVec3, DVec3) {
     let (so, co) = peri_deg.to_radians().sin_cos();
     let (sn, cn) = node_deg.to_radians().sin_cos();
     let (si, ci) = i_deg.to_radians().sin_cos();
-    DVec3::new(
-        (co * cn - so * sn * ci) * xp + (-so * cn - co * sn * ci) * yp,
-        (co * sn + so * cn * ci) * xp + (-so * sn + co * cn * ci) * yp,
-        so * si * xp + co * si * yp,
+    (
+        DVec3::new(co * cn - so * sn * ci, co * sn + so * cn * ci, so * si),
+        DVec3::new(-so * cn - co * sn * ci, -so * sn + co * cn * ci, co * si),
     )
+}
+
+/// The point at eccentric anomaly `ea` on the orbit with axes `p`, `q`.
+fn point_on_axes(a: f64, e: f64, p: DVec3, q: DVec3, ea: f64) -> DVec3 {
+    p * (a * (ea.cos() - e)) + q * (a * (1.0 - e * e).sqrt() * ea.sin())
+}
+
+fn point_on_orbit(a: f64, e: f64, i_deg: f64, node_deg: f64, peri_deg: f64, ea: f64) -> DVec3 {
+    let (p, q) = orbit_axes(i_deg, node_deg, peri_deg);
+    point_on_axes(a, e, p, q, ea)
 }
 
 // --- the Moon -------------------------------------------------------------------
