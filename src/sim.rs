@@ -282,6 +282,11 @@ mod tests {
         // JPL Horizons, 2025 Jan 1: (6.854, -41.686, 5.931) AU.
         let quaoar = sim.states[index_of("quaoar").unwrap()].au;
         assert!((quaoar - DVec3::new(6.854, -41.686, 5.931)).length() < 0.05, "quaoar {quaoar}");
+        // JPL Horizons, 2025 Jan 1: Gonggong (81.196, -37.594, -1.572) AU, Orcus (-43.711, 11.072, -16.502) AU.
+        let gonggong = sim.states[index_of("gonggong").unwrap()].au;
+        assert!((gonggong - DVec3::new(81.196, -37.594, -1.572)).length() < 0.05, "gonggong {gonggong}");
+        let orcus = sim.states[index_of("orcus").unwrap()].au;
+        assert!((orcus - DVec3::new(-43.711, 11.072, -16.502)).length() < 0.05, "orcus {orcus}");
         let jupiter = r("jupiter");
         assert!((4.9..5.5).contains(&jupiter));
     }

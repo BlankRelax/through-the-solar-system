@@ -16,11 +16,11 @@ Written in Rust, compiled to WebAssembly, drawn with WebGL2.
 
 ## What is in it
 
-- **42 objects**: the Sun; the eight planets; the Moon, Phobos, Deimos, the four Galilean moons,
+- **44 objects**: the Sun; the eight planets; the Moon, Phobos, Deimos, the four Galilean moons,
   Mimas, Enceladus, Titan, Iapetus, Miranda, Triton and Charon; Ceres, Vesta, Pluto, Haumea, Makemake, Eris,
-  Arrokoth, Quaoar and Sedna; Halley's Comet and the interstellar comet 3I/ATLAS; Voyager 1,
-  Voyager 2 and New Horizons; the asteroid belt, the Kuiper belt, the heliosphere and the Oort
-  cloud; and the hypothetical Planet Nine.
+  Gonggong, Orcus, Arrokoth, Quaoar and Sedna; Halley's Comet and the interstellar comet 3I/ATLAS;
+  Voyager 1, Voyager 2 and New Horizons; the asteroid belt, the Kuiper belt, the heliosphere and the
+  Oort cloud; and the hypothetical Planet Nine.
 - **Real positions.** Planets are placed for the current date (or any date from 1800 to 2050, by
   running time forwards or backwards with the time controls; at either end of that range the clock
   stops and says so) from NASA/JPL's approximate planetary elements, and smaller bodies from

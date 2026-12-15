@@ -1443,7 +1443,7 @@ pub static BODIES: &[Body] = &[
             ("Location", "about 30–50 AU from the Sun"),
             ("Known objects", "about 8,500 trans-Neptunian objects (2026)"),
             ("First found after Pluto", "1992, (15760) Albion"),
-            ("Largest members", "Pluto, Eris (scattered disc), Haumea, Makemake"),
+            ("Largest members", "Pluto, Eris (scattered disc), Haumea, Makemake, Gonggong"),
         ],
         facts: &[
             fact("The Kuiper belt is a doughnut-shaped region of icy bodies beyond Neptune's orbit, roughly 30 to 50 AU from the Sun.", NASA),
@@ -1503,7 +1503,7 @@ pub static BODIES: &[Body] = &[
         parent: Some("sun"),
         tagline: "A large Kuiper belt world with rings where rings should not be able to exist.",
         radius_km: 543.0,
-        // JPL SBDB solution of 9 October 2026, epoch 2026 September 9.
+        // JPL SBDB solution of 9 October 2026, epoch 2026 June 9.
         motion: Motion::Orbit(OrbitSpec::Classical { a: 43.156, e: 0.035_2, i: 7.99, node: 188.92, peri: 163.21, m: 292.85, epoch: 2026.435_3 }),
         spin: Spin::Simple { hours: 17.68 },
         look: Look {
@@ -1648,6 +1648,87 @@ pub static BODIES: &[Body] = &[
         ideas: &[
             cited(Supported, "Its methane may be freshly made inside it. JWST measurements of hydrogen and carbon isotopes in the surface methane (2024) point to methane produced by hot chemistry in a warm rocky core, above about 150 °C, and brought up since, rather than left over from the Solar System's birth.", "Glein et al., Icarus (2024)"),
             idea(Open, "Eris reflects about 96% of the light that hits it. Its atmosphere may currently be frozen onto the surface as fresh frost, and might partly thaw when it swings in to 38 AU in about 250 years."),
+        ],
+        missions: &["None yet: studied by telescopes"],
+    },
+    Body {
+        id: "gonggong",
+        name: "Gonggong",
+        kind: Kind::Tno,
+        parent: Some("sun"),
+        tagline: "A deep-red world almost 90 AU out, named by a public vote.",
+        radius_km: 615.0,
+        // JPL SBDB solution of 27 August 2026, epoch 2026 June 9.
+        motion: Motion::Orbit(OrbitSpec::Classical { a: 66.867, e: 0.504_3, i: 30.90, node: 336.84, peri: 206.62, m: 111.66, epoch: 2026.435_3 }),
+        // The K2 light curve allows 22.4 or 44.8 hours (Pál et al. 2016).
+        spin: Spin::Simple { hours: 22.4 },
+        look: Look {
+            feature: feature::ICY,
+            color: [0.55, 0.3, 0.22],
+            color2: [0.4, 0.22, 0.16],
+            craters: 0.15,
+            dot: [0.9, 0.55, 0.4],
+            ..Look::ROCK
+        },
+        stats: &[
+            ("Diameter", "about 1,230 km (half Pluto's)"),
+            ("Distance from Sun", "about 89 AU now (33–101 AU)"),
+            ("Year", "about 547 Earth years"),
+            ("Day", "22 or 45 hours: the light curve is ambiguous"),
+            ("Moons", "1 (Xiangliu)"),
+            ("Discovered", "17 July 2007, Schwamb, Brown and Rabinowitz"),
+        ],
+        facts: &[
+            fact("Gonggong was found on 17 July 2007 by Megan Schwamb, Michael Brown and David Rabinowitz at Palomar Observatory. For more than twelve years it went by its catalogue label, 2007 OR10, as the largest unnamed world in the Solar System.", "JPL; IAU Minor Planet Center"),
+            fact("Its size has been a puzzle. Herschel's heat measurements suggested about 1,535 km, which would have made it the third largest body known beyond Neptune. Once its moon's orbit gave a mass, the density that implied pointed to about 1,230 km, half Pluto's width — still the fifth most massive dwarf planet after Eris, Pluto, Haumea and Makemake.", "Pál et al., AJ (2016); Kiss et al., Icarus (2019)"),
+            fact("It is among the reddest bodies in the Kuiper belt, yet its spectrum shows water ice, which usually goes with a neutral grey. The red is thought to come from methane, which a body this large is heavy enough to hold on to, darkened by radiation; JWST has since found ethane and other products of methane's breakdown on it.", "Brown, Burgasser & Fraser, ApJ Letters (2011); Emery et al., Icarus (2024)"),
+            fact("Kepler's K2 mission watched it and found it turning once in about 45 hours, or perhaps 22. So slow a spin was read as the tug of a moon, and one duly turned up in archival Hubble images: Xiangliu, under 100 km across, circling every 25 days some 24,000 km out on a markedly stretched orbit.", "Pál et al., AJ (2016); Kiss et al., ApJ Letters (2017); Kiss et al., Icarus (2019)"),
+            fact("The discoverers put the name to a public vote in 2019, offering Gonggong, Holle or Vili. More than 280,000 people voted, Gonggong won, and the Minor Planet Center published the name in February 2020. Gonggong is a Chinese water god with red hair and a serpent's tail, a bringer of chaos and floods who tilted the Earth; the moon is named for Xiangliu, the nine-headed poisonous snake who served as his minister.", "The Planetary Society (2019); IAU Minor Planet Center"),
+            fact("Its orbit is tilted 31° and carries it from 33 AU out to 101 AU. It passed closest to the Sun in 1856 and is now about 89 AU out, still climbing towards its farthest point in the 2130s.", JPL),
+        ],
+        ideas: &[
+            cited(Supported, "Like Quaoar and Sedna, Gonggong still seems to be fed methane from inside: the ethane and complex organics on its surface are what radiation makes of methane, and would be long gone without a fresh supply. The three bodies' different mixes may come down to their different orbits.", "Emery et al., Icarus (2024)"),
+            cited(Debated, "Is the slow spin Xiangliu's doing? Tides from a moon can brake a body's rotation, and that was the explanation offered when the moon was found; but Xiangliu has since proved small, so whether it could have slowed Gonggong this much is unsettled.", "Kiss et al., ApJ Letters (2017); Kiss et al., Icarus (2019)"),
+        ],
+        missions: &["None yet: studied by telescopes"],
+    },
+    Body {
+        id: "orcus",
+        name: "Orcus",
+        kind: Kind::Tno,
+        parent: Some("sun"),
+        tagline: "Pluto's opposite number: the same orbit, half a turn out of step, with a moon nearly half its size.",
+        radius_km: 455.0,
+        // JPL SBDB solution of 6 June 2026, epoch 2026 June 9.
+        motion: Motion::Orbit(OrbitSpec::Classical { a: 39.377, e: 0.220_5, i: 20.56, node: 268.41, peri: 73.57, m: 189.10, epoch: 2026.435_3 }),
+        // Poorly known: light curves hint at about 10 hours (Ortiz et al. 2011).
+        spin: Spin::Simple { hours: 10.0 },
+        look: Look {
+            feature: feature::ICY,
+            color: [0.78, 0.77, 0.75],
+            color2: [0.6, 0.59, 0.58],
+            craters: 0.2,
+            dot: [0.9, 0.9, 0.9],
+            ..Look::ROCK
+        },
+        stats: &[
+            ("Diameter", "about 910 km"),
+            ("Distance from Sun", "about 48 AU now (30.7–48.1 AU)"),
+            ("Year", "about 247 Earth years (two for every three of Neptune's)"),
+            ("Day", "uncertain; light curves hint at about 10 hours"),
+            ("Moons", "1 (Vanth, about 443 km across)"),
+            ("Discovered", "17 February 2004, Brown, Trujillo and Rabinowitz"),
+        ],
+        facts: &[
+            fact("Orcus was found on 17 February 2004 by Michael Brown, Chad Trujillo and David Rabinowitz at Palomar. It is a plutino: it circles the Sun twice for every three orbits of Neptune, exactly as Pluto does, on a 247-year orbit tilted 21°.", JPL),
+            fact("It keeps the opposite phase to Pluto. Pluto was closest to the Sun in September 1989; Orcus was at its farthest, 48 AU, in 2020, and will not be closest again until 2143. The name fits: Orcus was the Roman god of death, the counterpart of the Greek Pluto, who gathered the dead and carried them to the underworld he ruled.", "JPL; IAU Minor Planet Center"),
+            fact("Its moon Vanth circles it every 9.54 days about 8,980 km out, on a nearly circular orbit. When Vanth passed in front of a star on 7 March 2017 it measured 443 km across — close to half Orcus's own width, much as Charon is to Pluto. Vanth is dark, reflecting about 8% of sunlight to Orcus's 23%.", "Brown et al., AJ (2010); Sickafoose et al., Icarus (2019); Brown & Butler, AJ (2018)"),
+            fact("Its surface is covered in crystalline water ice, with signs of ammonia or what radiation makes of it. Ice freezes into crystals only where it has been warm, so finding them here hints at a renewed surface — perhaps cryovolcanism from an interior that, by thermal models, should once have melted.", "Barucci et al., A&A (2008); Delsanti et al., A&A (2010)"),
+            fact("How fast Orcus spins is still unclear. Light curves hint at a period of around 10 hours, while a 9.7-day signal matches Vanth's orbit and may come from the moon itself. If the 10-hour spin is real, the pair have not locked into facing each other as Pluto and Charon have.", "Ortiz et al., A&A (2011)"),
+        ],
+        ideas: &[
+            cited(Debated, "Vanth is so large next to Orcus that, like Charon, it may have been born in a giant collision and then drifted outwards by tides. But the system can be explained just as well by Orcus capturing a passing body whose orbit was then rounded off by tides, so the question is open.", "Brown et al., AJ (2010)"),
+            cited(Speculative, "Orcus may once have spun so fast that it split in two, Vanth being the smaller piece; the pair's angular momentum allows it.", "Ortiz et al., A&A (2011)"),
         ],
         missions: &["None yet: studied by telescopes"],
     },
