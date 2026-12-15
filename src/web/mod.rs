@@ -115,13 +115,16 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
         let q = queue.clone();
         listen(&root, kind, false, move |e: KeyboardEvent| {
             let code = e.code();
-            if e.ctrl_key() || e.meta_key() || e.alt_key() {
-                return;
-            }
-            // Let buttons respond to Enter and Space themselves.
+            // Shortcuts with Ctrl, Alt or Meta are the browser's, and buttons
+            // respond to Enter and Space themselves.
             let on_button =
                 e.target().and_then(|t| t.dyn_into::<Element>().ok()).is_some_and(|t| t.tag_name() == "BUTTON" || t.tag_name() == "A");
-            if on_button && (code == "Enter" || code == "Space" || code == "NumpadEnter") {
+            if e.ctrl_key() || e.meta_key() || e.alt_key() || (on_button && (code == "Enter" || code == "Space" || code == "NumpadEnter")) {
+                // Still note the release: a key let go while Ctrl is held
+                // would otherwise stay held and keep the camera flying.
+                if !down {
+                    q.borrow_mut().push_back(Input::Key { code, down });
+                }
                 return;
             }
             if GAME_KEYS.contains(&code.as_str()) {
