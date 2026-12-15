@@ -438,12 +438,14 @@ pub static BODIES: &[Body] = &[
             fact("It has a global magnetic field about 1% as strong as Earth's.", MESSENGER),
             fact("The Caloris Basin, about 1,550 km across, is one of the largest impact basins in the Solar System.", NASA),
             fact("MESSENGER found surprisingly high amounts of volatile elements such as sulfur and potassium — unexpected so close to the Sun.", MESSENGER),
+            fact("On its way into orbit, BepiColombo flew past Mercury six times between October 2021 and January 2025, coming within 165 km of the surface in September 2024 and photographing the planet and sampling its magnetic environment along the way.", ESA),
+            fact("BepiColombo entered orbit around Mercury on 21 November 2026. Its two orbiters, ESA's MPO and JAXA's Mio, separated on 9–10 December 2026, and science observations are due to begin in April 2027.", ESA),
         ],
         ideas: &[
             idea(Debated, "Why is the core so large? Candidates: a giant impact stripped away much of the rocky mantle; the young Sun vaporised the outer layers; or iron-rich material was concentrated in the innermost part of the planet-forming disc."),
-            idea(Open, "'Hollows' — bright, shallow pits found nowhere else — seem to form as some volatile material escapes from the rock, possibly sulfur compounds. BepiColombo is due to study them."),
+            idea(Open, "'Hollows' — bright, shallow pits found nowhere else — seem to form as some volatile material escapes from the rock, possibly sulfur compounds. BepiColombo, in orbit since November 2026, is due to study them once its science phase begins in 2027."),
         ],
-        missions: &["Mariner 10 (NASA, flybys 1974–75)", "MESSENGER (NASA, orbited 2011–2015)", "BepiColombo (ESA/JAXA, launched 2018; due to enter orbit in late 2026)"],
+        missions: &["Mariner 10 (NASA, flybys 1974–75)", "MESSENGER (NASA, orbited 2011–2015)", "BepiColombo (ESA/JAXA, launched 2018; six flybys 2021–25; in orbit since November 2026)"],
     },
     // ---------------------------------------------------------------- Venus
     Body {
@@ -486,11 +488,11 @@ pub static BODIES: &[Body] = &[
         ],
         ideas: &[
             idea(Supported, "Venus is volcanically active today. Comparing Magellan radar images taken months apart, researchers in 2023 found a volcanic vent near Maat Mons that changed shape and grew — the strongest evidence yet of a current eruption."),
-            idea(Debated, "Did Venus once have oceans? Some climate models allow liquid water for billions of years; others suggest the young planet was always too hot for water to rain out. NASA's planned DAVINCI and VERITAS missions aim to find out."),
+            idea(Debated, "Did Venus once have oceans? Some climate models allow liquid water for billions of years; others suggest the young planet was always too hot for water to rain out. NASA's DAVINCI and VERITAS missions, whose funding has been contested since 2025, and ESA's EnVision, due to launch in 2031, aim to find out."),
             idea(Disputed, "In 2020 astronomers reported phosphine gas in the clouds, a possible sign of life. Later analyses disputed the detection and its interpretation, and it remains unconfirmed."),
             idea(Open, "Why does Venus spin backwards? A giant impact, or slow tidal and atmospheric forces that flipped or reversed its spin, have both been proposed."),
         ],
-        missions: &["Venera 4–16 (USSR, 1967–1983)", "Magellan (NASA, 1990–1994)", "Venus Express (ESA, 2006–2014)", "Akatsuki (JAXA, 2015–2024)", "Planned: VERITAS and DAVINCI (NASA), EnVision (ESA)"],
+        missions: &["Venera 4–16 (USSR, 1967–1983)", "Magellan (NASA, 1990–1994)", "Venus Express (ESA, 2006–2014)", "Akatsuki (JAXA, 2015–2024)", "Planned: EnVision (ESA, launch 2031); DAVINCI and VERITAS (NASA, selected 2021, funding contested since 2025)"],
     },
     // ---------------------------------------------------------------- Earth
     Body {
@@ -568,13 +570,14 @@ pub static BODIES: &[Body] = &[
             fact("China's Chang'e 4 made the first landing on the far side in January 2019, and Chang'e 6 returned the first far-side samples in June 2024.", "China National Space Administration"),
             fact("Water ice is trapped in permanently shadowed craters near the poles; NASA's LCROSS impact confirmed it in 2009.", NASA),
             fact("India's Chandrayaan-3 landed near the south pole in August 2023, the first landing that close to it.", "ISRO"),
+            fact("In April 2026 Artemis II carried four astronauts around the far side of the Moon and back in a nine-day flight, the first people to leave low Earth orbit since Apollo 17 in 1972; they passed more than 400,000 km from Earth, farther than anyone before them.", NASA),
         ],
         ideas: &[
             idea(Leading, "The giant-impact hypothesis: about 4.5 billion years ago a Mars-sized body (often called Theia) struck the young Earth, and the Moon formed from the debris. A puzzle remains — the Moon's isotopes are nearly identical to Earth's — which variants of the impact try to explain."),
             idea(Open, "Why are the near and far sides so different? The near side has most of the maria and thinner crust. Heat from the young Earth, or the aftermath of the huge South Pole–Aitken impact, are among the explanations."),
             idea(Debated, "Is the deepest part of the mantle still partly molten? Apollo seismometers and tidal measurements hint at a soft, low-viscosity layer above the core."),
         ],
-        missions: &["Luna (USSR, 1959–1976)", "Apollo (NASA, crewed landings 1969–1972)", "Lunar Reconnaissance Orbiter (NASA, 2009–)", "Chang'e 3–6 (China, 2013–2024)", "Chandrayaan-3 (India, 2023)", "Artemis (NASA): Artemis II, the first crewed flight around the Moon since 1972, was scheduled for 2026"],
+        missions: &["Luna (USSR, 1959–1976)", "Apollo (NASA, crewed landings 1969–1972)", "Lunar Reconnaissance Orbiter (NASA, 2009–)", "Chang'e 3–6 (China, 2013–2024)", "Chandrayaan-3 (India, 2023)", "Artemis II (NASA, April 2026): the first crewed flight around the Moon since 1972"],
     },
     // ----------------------------------------------------------------- Mars
     Body {
@@ -604,11 +607,11 @@ pub static BODIES: &[Body] = &[
             fact("Olympus Mons is the largest volcano known in the Solar System: about 22 km high and some 600 km across.", NASA),
             fact("Valles Marineris, a canyon system about 4,000 km long and up to 7 km deep, would stretch across the United States.", NASA),
             fact("Mars is red because iron minerals in its dust have oxidised — it is, in effect, rusty.", NASA),
-            fact("Water once flowed on the surface: Curiosity has explored ancient lake beds in Gale crater, and Perseverance is exploring a former river delta in Jezero crater.", JPL),
+            fact("Water once flowed on the surface: Curiosity has explored ancient lake beds in Gale crater, and Perseverance explored a dried-up river delta in Jezero crater before climbing onto the crater rim in December 2024.", JPL),
             fact("NASA's Ingenuity made the first powered, controlled flight on another planet on 19 April 2021 and went on to fly 72 times.", JPL),
             fact("Dust storms can grow to cover the whole planet; one in 2018 ended the Opportunity rover's 15-year mission.", JPL),
             fact("Its polar caps hold water ice, topped in winter by a layer of frozen carbon dioxide.", NASA),
-            fact("MAVEN measured the solar wind stripping gas from the upper atmosphere, a process thought to have turned a thicker early atmosphere into today's thin one.", "NASA MAVEN mission"),
+            fact("MAVEN measured the solar wind stripping gas from the upper atmosphere, a process thought to have turned a thicker early atmosphere into today's thin one. The orbiter fell silent in December 2025 and NASA ended its mission in June 2026.", "NASA MAVEN mission"),
         ],
         ideas: &[
             idea(Open, "Was there ever life on Mars? In 2025 NASA reported that a rock Perseverance sampled in 2024 ('Cheyava Falls') carries features that could be a biosignature. Non-biological explanations have not been ruled out, and confirming it would likely require bringing the sample to Earth."),
@@ -616,7 +619,7 @@ pub static BODIES: &[Body] = &[
             idea(Open, "The methane puzzle: Curiosity measures methane rising and falling with the seasons in Gale crater, while the ExoMars Trace Gas Orbiter finds almost none higher in the atmosphere."),
             idea(Debated, "Did an ocean once fill the northern lowlands? Possible ancient shorelines and tsunami deposits support it; others think the features have different origins."),
         ],
-        missions: &["Viking 1 & 2 (NASA, 1976)", "Mars Reconnaissance Orbiter (NASA, 2006–)", "Curiosity (NASA, 2012–)", "MAVEN (NASA, 2014–)", "Perseverance & Ingenuity (NASA, 2021–)", "Tianwen-1 & Zhurong (China, 2021)", "Hope (UAE, 2021–)"],
+        missions: &["Viking 1 & 2 (NASA, 1976)", "Mars Odyssey (NASA, 2001–2026)", "Mars Express (ESA, 2003–)", "Mars Reconnaissance Orbiter (NASA, 2006–)", "Curiosity (NASA, 2012–)", "MAVEN (NASA, 2014–2025)", "ExoMars Trace Gas Orbiter (ESA, 2016–)", "Perseverance & Ingenuity (NASA, 2021–)", "Tianwen-1 & Zhurong (China, 2021)", "Hope (UAE, 2021–)", "ESCAPADE (NASA, twin orbiters launched 2025, arriving 2027)"],
     },
     Body {
         id: "phobos",
@@ -648,10 +651,10 @@ pub static BODIES: &[Body] = &[
             fact("Its name means 'fear' in Greek; Deimos means 'dread'. Both were discovered by Asaph Hall in August 1877.", NASA),
         ],
         ideas: &[
-            idea(Debated, "Where did Mars's moons come from? Their dark, asteroid-like surfaces suggest captured asteroids, but their circular, equatorial orbits fit better with moons that formed from debris after a giant impact on Mars. JAXA's Martian Moons eXploration (MMX) mission plans to bring back a sample of Phobos to settle it."),
+            idea(Debated, "Where did Mars's moons come from? Their dark, asteroid-like surfaces suggest captured asteroids, but their circular, equatorial orbits fit better with moons that formed from debris after a giant impact on Mars. JAXA's Martian Moons eXploration (MMX) mission, launched in October 2026, plans to bring back a sample of Phobos in 2031 to settle it."),
             idea(Debated, "The long grooves across Phobos may be stretch marks from Mars's tides, or chains of debris thrown up by impacts."),
         ],
-        missions: &["Mariner 9 and Viking orbiters (NASA, 1970s)", "Mars Express flybys (ESA)", "Planned: MMX (JAXA), to land on Phobos and return a sample"],
+        missions: &["Mariner 9 and Viking orbiters (NASA, 1970s)", "Mars Express flybys (ESA)", "MMX (JAXA, launched October 2026; due at Mars in 2027, Phobos sample back in 2031)"],
     },
     Body {
         id: "deimos",
@@ -706,7 +709,7 @@ pub static BODIES: &[Body] = &[
             fact("All the asteroids in the main belt together add up to only about 3% of the Moon's mass, and nearly half of that is in Ceres, Vesta, Pallas and Hygiea.", NASA),
             fact("Asteroids are so spread out that spacecraft cross the belt without needing to dodge anything: typical spacing is on the order of a million kilometres.", NASA),
             fact("The gaps in the belt shown here (Kirkwood gaps) sit where an asteroid would orbit exactly 3, 5/2, 7/3 or 2 times for each orbit of Jupiter; repeated tugs from Jupiter clear those orbits out.", JPL),
-            fact("Two swarms of 'Trojan' asteroids share Jupiter's orbit, 60° ahead of and behind the planet — also shown here. NASA's Lucy mission is on its way to visit them.", NASA),
+            fact("Two swarms of 'Trojan' asteroids share Jupiter's orbit, 60° ahead of and behind the planet — also shown here. NASA's Lucy mission, which flew past two main-belt asteroids on the way out (finding that Dinkinesh's moon Selam is two bodies touching), reaches the first of them in 2027.", NASA),
             fact("Fragments of asteroids fall to Earth as most meteorites; OSIRIS-REx returned 121.6 g from asteroid Bennu in 2023.", NASA),
         ],
         ideas: &[
@@ -714,7 +717,7 @@ pub static BODIES: &[Body] = &[
             idea(Debated, "The 'Grand Tack': young Jupiter may have migrated inward to about Mars's orbit and then back out, scattering and emptying the belt. It would also explain why Mars is so small, but other models can too."),
             idea(Speculative, "Asteroid 16 Psyche may be the exposed metal core of a shattered protoplanet. NASA's Psyche spacecraft arrives in 2029 to check."),
         ],
-        missions: &["Dawn (NASA, Vesta and Ceres)", "Hayabusa2 (JAXA, Ryugu sample)", "OSIRIS-REx (NASA, Bennu sample)", "Lucy (NASA, Trojans)", "Psyche (NASA, arriving 2029)"],
+        missions: &["Dawn (NASA, Vesta and Ceres)", "Hayabusa2 (JAXA, Ryugu sample; Torifune flyby July 2026)", "OSIRIS-REx (NASA, Bennu sample)", "Lucy (NASA; Dinkinesh 2023, Donaldjohanson 2025, Trojans from 2027)", "Psyche (NASA; Mars flyby May 2026, arriving 2029)", "Hera (ESA, at Didymos since November 2026)"],
     },
     Body {
         id: "ceres",
@@ -832,7 +835,7 @@ pub static BODIES: &[Body] = &[
             idea(Leading, "Core accretion: Jupiter began as a rock-and-ice core of about 10 Earth masses that then pulled in gas from the disc. The rival idea — direct collapse of part of the disc — is considered less likely for Jupiter."),
             idea(Debated, "Is Jupiter Earth's shield? It flings many comets out of the Solar System, but it also sends some inward; simulations disagree on whether it helps or hurts overall."),
         ],
-        missions: &["Pioneer 10 & 11 (NASA, flybys 1973–74)", "Voyager 1 & 2 (NASA, flybys 1979)", "Galileo (NASA, orbited 1995–2003)", "Juno (NASA, orbiting since 2016)", "JUICE (ESA, launched 2023, arriving 2031)", "Europa Clipper (NASA, launched 2024, arriving 2030)"],
+        missions: &["Pioneer 10 & 11 (NASA, flybys 1973–74)", "Voyager 1 & 2 (NASA, flybys 1979)", "Galileo (NASA, orbited 1995–2003)", "Cassini flyby (NASA/ESA/ASI, December 2000)", "New Horizons flyby (NASA, February 2007)", "Juno (NASA, orbiting since 2016)", "JUICE (ESA, launched 2023; Earth flyby September 2026, Jupiter 2031)", "Europa Clipper (NASA, launched 2024; Earth flyby December 2026, Jupiter 2030)"],
     },
     Body {
         id: "io",
@@ -1016,7 +1019,7 @@ pub static BODIES: &[Body] = &[
             idea(Speculative, "The rings may be the remains of a destroyed moon. One 2022 model ('Chrysalis') proposes that a lost moon both made the rings and explains Saturn's tilt."),
             idea(Leading, "The hexagon is a stable wave in a jet stream; similar shapes form in laboratory tanks of spinning fluid."),
         ],
-        missions: &["Pioneer 11 (NASA, flyby 1979)", "Voyager 1 & 2 (NASA, flybys 1980–81)", "Cassini–Huygens (NASA/ESA/ASI, 2004–2017)", "Planned: Dragonfly to Titan (NASA)"],
+        missions: &["Pioneer 11 (NASA, flyby 1979)", "Voyager 1 & 2 (NASA, flybys 1980–81)", "Cassini–Huygens (NASA/ESA/ASI, 2004–2017)", "Planned: Dragonfly to Titan (NASA, launch 2028, arrival 2034)"],
     },
     Body {
         id: "mimas",
@@ -1605,7 +1608,7 @@ pub static BODIES: &[Body] = &[
             fact("New Horizons left Earth faster than any spacecraft before it, at about 58,500 km/h relative to Earth.", NEW_HORIZONS),
             fact("It reached Pluto in 9.5 years, using a gravity assist from Jupiter in 2007.", NEW_HORIZONS),
             fact("It carries some of the ashes of Clyde Tombaugh, who discovered Pluto.", NEW_HORIZONS),
-            fact("Its nuclear power source is expected to keep it working into the 2040s.", NEW_HORIZONS),
+            fact("Its nuclear power source is expected to keep it working into the 2040s; NASA has so far approved operations until it leaves the Kuiper belt, expected around 2028–29.", NEW_HORIZONS),
         ],
         ideas: &[idea(Open, "Its dust counter keeps seeing more dust than models predict this far out, which might hint at undiscovered Kuiper belt objects.")],
         missions: &["Position shown is approximate"],
