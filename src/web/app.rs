@@ -526,6 +526,13 @@ impl App {
                 }
             }
             Action::Now => {
+                // A clock stopped at the end of its data runs again from the
+                // present, as the notice there offers; a pause the user chose
+                // is kept.
+                if self.paused && (self.days <= FIRST_DAY || self.days >= LAST_DAY) {
+                    self.paused = false;
+                    self.ui.set_paused(false);
+                }
                 self.days = astro::days_from_unix_ms(js_sys::Date::now()).clamp(FIRST_DAY, LAST_DAY);
                 self.warp = DEFAULT_WARP;
                 self.reverse = false;
