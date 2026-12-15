@@ -103,6 +103,13 @@ The game runs inside any element that has a size:
 Pages with a Content-Security-Policy need `'wasm-unsafe-eval'` in `script-src`. The game sets
 styles only through the CSSOM and loads nothing from other origins.
 
+One game runs per element. Calling `start` again on the same element replaces the game running
+there, releasing its listeners, frame loop and WebGL context first; a game whose element has been
+removed from the document stops itself at its next frame; and `stop(element)` (exported alongside
+`start`) stops one deliberately, for pages that unmount it themselves. If the browser takes the
+WebGL context away (a GPU reset, a tab evicted on a phone), the game shows a notice and stands
+still until the context is restored, then rebuilds the scene and carries on.
+
 ## How it is put together
 
 ```

@@ -135,10 +135,14 @@ pub struct Renderer {
     white: WebGlTexture,
     black: WebGlTexture,
     pending: Rc<RefCell<Vec<(&'static str, HtmlImageElement)>>>,
-    /// The rejection handler for `HTMLImageElement.decode()`, shared by
-    /// every map so that a failed download is not reported as an error.
-    decode_failed: Closure<dyn FnMut(JsValue)>,
     anisotropy: f32,
+}
+
+thread_local! {
+    /// A JavaScript function that ignores its argument, made once for the
+    /// page and never freed: the rejection handler for every map's
+    /// `decode()`, which may settle after the game that asked has gone.
+    static IGNORE: JsValue = Closure::<dyn FnMut(JsValue)>::new(|_| {}).into_js_value();
 }
 
 /// The error when a GL object cannot be created, usually because the context
@@ -279,7 +283,6 @@ impl Renderer {
             white,
             black,
             pending: Rc::new(RefCell::new(Vec::new())),
-            decode_failed: Closure::new(|_: JsValue| {}),
             anisotropy,
             gl,
         })
@@ -298,7 +301,7 @@ impl Renderer {
             img.set_src(&url_for(name));
             // A map that cannot be fetched or decoded is simply never
             // uploaded, and the body keeps its procedural surface.
-            then(&img.decode(), &decoded, self.decode_failed.as_ref());
+            IGNORE.with(|ignore| then(&img.decode(), &decoded, ignore));
         }
     }
 

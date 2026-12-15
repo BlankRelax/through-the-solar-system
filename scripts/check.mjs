@@ -197,6 +197,38 @@ const recovery = await evaluate(`(async () => {
 if (recovery !== 'ok') problems.push(`context loss: ${recovery}`);
 await shot(`${String(stops.length + 2).padStart(2, '0')}-restored`);
 
+// Start the game again in the same element, then one in an element that is
+// removed from the page: each earlier game must stop and give up its WebGL
+// context, and the new one must run. (The single-file page has no module
+// to import start() from, so this is skipped for it.)
+if (!process.env.PAGE) {
+  const restart = await evaluate(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const { start } = await import('./pkg/through_the_solar_system.js');
+    const game = document.getElementById('game');
+    const first = game.querySelector('.tss-canvas');
+    const gl = first.getContext('webgl2');
+    start(game, { assets: './textures/' });
+    if (game.querySelector('.tss-canvas') === first) return 'the canvas was not replaced';
+    if (!gl.isContextLost()) return 'the first game kept its context';
+    game.querySelector('[data-action=explore]').click();
+    await wait(300);
+    const date = () => game.querySelector('.tss-date').textContent;
+    const before = date();
+    await wait(1500);
+    if (!before || date() === before) return 'the second game does not run';
+    const spare = document.body.appendChild(document.createElement('div'));
+    spare.style.cssText = 'position:fixed;inset:0';
+    start(spare, { assets: './textures/' });
+    const canvas = spare.querySelector('.tss-canvas');
+    spare.remove();
+    await wait(500);
+    if (!canvas.getContext('webgl2').isContextLost()) return 'a game whose element was removed kept its context';
+    return 'ok';
+  })()`);
+  if (restart !== 'ok') problems.push(`restart: ${restart}`);
+}
+
 const hud = await evaluate(`document.querySelector('.tss-hud').innerText`);
 const journal = await evaluate(`document.querySelector('.tss-journal-button').textContent`);
 console.log(hud.replace(/\n/g, ' | '));

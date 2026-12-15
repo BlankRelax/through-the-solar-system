@@ -1,5 +1,5 @@
 //! The browser side: `start` builds the game inside a container element and
-//! runs it with requestAnimationFrame.
+//! runs it with requestAnimationFrame; `stop` takes it down again.
 
 mod app;
 mod gl;
@@ -11,15 +11,30 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
-use web_sys::{AddEventListenerOptions, Element, Event, HtmlElement, KeyboardEvent, PointerEvent, WebGl2RenderingContext, WheelEvent};
+use web_sys::{
+    AddEventListenerOptions, Element, Event, EventTarget, HtmlElement, KeyboardEvent, PointerEvent, WebGl2RenderingContext, WheelEvent,
+};
 
-fn listen<E: JsCast + 'static>(target: &web_sys::EventTarget, kind: &str, passive: bool, f: impl FnMut(E) + 'static) {
+/// An event listener the game added, kept so that it can be removed again.
+struct Listener {
+    target: EventTarget,
+    kind: &'static str,
+    closure: Closure<dyn FnMut(Event)>,
+}
+
+fn listen<E: JsCast + 'static>(
+    into: &mut Vec<Listener>,
+    target: &EventTarget,
+    kind: &'static str,
+    passive: bool,
+    f: impl FnMut(E) + 'static,
+) {
     let mut f = f;
     let closure = Closure::<dyn FnMut(Event)>::new(move |e: Event| f(e.unchecked_into()));
     let opts = AddEventListenerOptions::new();
     opts.set_passive(passive);
     target.add_event_listener_with_callback_and_add_event_listener_options(kind, closure.as_ref().unchecked_ref(), &opts).ok();
-    closure.forget();
+    into.push(Listener { target: target.clone(), kind, closure });
 }
 
 /// The `data-action` of the clicked element or its nearest ancestor.
@@ -31,17 +46,79 @@ fn action_of(e: &Event) -> Option<String> {
 /// The requestAnimationFrame callback, which schedules itself each frame.
 type FrameCallback = Closure<dyn FnMut(f64)>;
 
+/// A running game: everything that has to be undone to stop it. Dropping it
+/// removes the listeners, cancels the next frame, frees the frame callback
+/// (and with it the whole game state) and hands the WebGL context back to
+/// the browser at once, rather than when the canvas is collected: browsers
+/// allow only a dozen or so live contexts before evicting the oldest.
+struct Game {
+    root: HtmlElement,
+    gl: WebGl2RenderingContext,
+    listeners: Vec<Listener>,
+    tick: Rc<RefCell<Option<FrameCallback>>>,
+    /// The frame requested and not yet run, if any.
+    raf: Rc<Cell<Option<i32>>>,
+}
+
+impl Drop for Game {
+    fn drop(&mut self) {
+        // The canvas listeners go first, so that losing the context on
+        // purpose does not raise this game's "graphics interrupted" notice.
+        for l in self.listeners.drain(..) {
+            l.target.remove_event_listener_with_callback(l.kind, l.closure.as_ref().unchecked_ref()).ok();
+        }
+        if let (Some(id), Some(win)) = (self.raf.take(), web_sys::window()) {
+            win.cancel_animation_frame(id).ok();
+        }
+        self.tick.borrow_mut().take();
+        if let Ok(Some(ext)) = self.gl.get_extension("WEBGL_lose_context") {
+            ext.unchecked_into::<web_sys::WebglLoseContext>().lose_context();
+        }
+    }
+}
+
+thread_local! {
+    /// The games running on this page, one per container.
+    static GAMES: RefCell<Vec<Game>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Drops the games `which` picks, outside the registry's borrow (dropping
+/// one makes DOM calls, and a listener could in principle call back in).
+fn retire(which: impl Fn(&Game) -> bool) {
+    let gone: Vec<Game> = GAMES.with(|games| {
+        let mut games = games.borrow_mut();
+        let (gone, kept) = games.drain(..).partition(|g| which(g));
+        *games = kept;
+        gone
+    });
+    drop(gone);
+}
+
+/// Stops the game running in `container`, if there is one, and releases
+/// everything it held. A game also stops itself once its container has left
+/// the document, and `start` first stops whatever was running in its container.
+#[wasm_bindgen]
+pub fn stop(container: HtmlElement) {
+    retire(|game| game.root.is_same_node(Some(container.as_ref())));
+}
+
 /// Keys the game uses; their default (scrolling the page) is suppressed.
 const GAME_KEYS: [&str; 6] = ["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Slash"];
 
 /// Starts the game inside `container`. `options` may set `assets` (the
 /// folder holding the texture maps, default `textures/`) and `textures` (a
 /// map from texture name to URL, used by the single-file build).
+///
+/// Calling it again on the same container replaces the game running there;
+/// see `stop`.
 #[wasm_bindgen]
 pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
     console_error_panic_hook::set_once();
     let window = web_sys::window().ok_or("no window")?;
     let doc = window.document().ok_or("no document")?;
+    // A game already in this container, or one whose container has gone
+    // from the page, is taken down first.
+    retire(|game| game.root.is_same_node(Some(container.as_ref())) || !game.root.is_connected());
 
     let ui = ui::Ui::new(&doc, container.clone());
     let ctx_opts = js_sys::Object::new();
@@ -66,17 +143,18 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
     let queue: Queue = Rc::new(RefCell::new(Default::default()));
     let canvas = ui.canvas.clone();
     let root = ui.root.clone();
+    let mut listeners = Vec::new();
 
     // Buttons anywhere in the game carry a data-action.
     let q = queue.clone();
-    listen(&root, "click", true, move |e: Event| {
+    listen(&mut listeners, &root, "click", true, move |e: Event| {
         if let Some(a) = action_of(&e).and_then(|s| Action::parse(&s)) {
             q.borrow_mut().push_back(Input::Action(a));
         }
     });
     // Double-clicking a label flies there.
     let q = queue.clone();
-    listen(&root, "dblclick", true, move |e: Event| {
+    listen(&mut listeners, &root, "dblclick", true, move |e: Event| {
         if let Some(Action::Select(i)) = action_of(&e).and_then(|s| Action::parse(&s)) {
             q.borrow_mut().push_back(Input::Action(Action::Fly(i)));
         }
@@ -84,7 +162,7 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
 
     let q = queue.clone();
     let focus_root = root.clone();
-    listen(&canvas, "pointerdown", true, move |e: PointerEvent| {
+    listen(&mut listeners, &canvas, "pointerdown", true, move |e: PointerEvent| {
         if let Some(t) = e.target().and_then(|t| t.dyn_into::<Element>().ok()) {
             t.set_pointer_capture(e.pointer_id()).ok();
         }
@@ -92,21 +170,21 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
         q.borrow_mut().push_back(Input::Down { id: e.pointer_id(), x: e.offset_x() as f64, y: e.offset_y() as f64 });
     });
     let q = queue.clone();
-    listen(&canvas, "pointermove", true, move |e: PointerEvent| {
+    listen(&mut listeners, &canvas, "pointermove", true, move |e: PointerEvent| {
         q.borrow_mut().push_back(Input::Move { id: e.pointer_id(), x: e.offset_x() as f64, y: e.offset_y() as f64 });
     });
     for kind in ["pointerup", "pointercancel"] {
         let q = queue.clone();
-        listen(&canvas, kind, true, move |e: PointerEvent| {
+        listen(&mut listeners, &canvas, kind, true, move |e: PointerEvent| {
             q.borrow_mut().push_back(Input::Up { id: e.pointer_id(), x: e.offset_x() as f64, y: e.offset_y() as f64 });
         });
     }
     let q = queue.clone();
-    listen(&canvas, "dblclick", true, move |e: web_sys::MouseEvent| {
+    listen(&mut listeners, &canvas, "dblclick", true, move |e: web_sys::MouseEvent| {
         q.borrow_mut().push_back(Input::DoubleClick { x: e.offset_x() as f64, y: e.offset_y() as f64 });
     });
     let q = queue.clone();
-    listen(&canvas, "wheel", false, move |e: WheelEvent| {
+    listen(&mut listeners, &canvas, "wheel", false, move |e: WheelEvent| {
         e.prevent_default();
         let scale = match e.delta_mode() {
             1 => 16.0,
@@ -117,7 +195,7 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
     });
     for (kind, down) in [("keydown", true), ("keyup", false)] {
         let q = queue.clone();
-        listen(&root, kind, false, move |e: KeyboardEvent| {
+        listen(&mut listeners, &root, kind, false, move |e: KeyboardEvent| {
             let code = e.code();
             // Shortcuts with Ctrl, Alt or Meta are the browser's, and buttons
             // respond to Enter and Space themselves.
@@ -138,7 +216,7 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
         });
     }
     let q = queue.clone();
-    listen(&window, "blur", true, move |_: Event| q.borrow_mut().push_back(Input::Blur));
+    listen(&mut listeners, &window, "blur", true, move |_: Event| q.borrow_mut().push_back(Input::Blur));
 
     let storage = window.local_storage().ok().flatten();
     let reduced_motion = window.match_media("(prefers-reduced-motion: reduce)").ok().flatten().is_some_and(|m| m.matches());
@@ -159,6 +237,7 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
 
     let app = Rc::new(RefCell::new(app));
     let tick: Rc<RefCell<Option<FrameCallback>>> = Rc::new(RefCell::new(None));
+    let raf: Rc<Cell<Option<i32>>> = Rc::new(Cell::new(None));
     // A lost WebGL context (a GPU reset, a phone evicting a background tab)
     // stops the frame loop; every GL call would be ignored. Once the browser
     // gives the context back the scene is rebuilt and the loop resumes.
@@ -166,7 +245,7 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
     let stopped = Rc::new(Cell::new(false));
     {
         let (lost, app) = (lost.clone(), app.clone());
-        listen(&canvas, "webglcontextlost", false, move |e: Event| {
+        listen(&mut listeners, &canvas, "webglcontextlost", false, move |e: Event| {
             e.prevent_default(); // or the browser would never restore it
             lost.set(true);
             if let Ok(mut app) = app.try_borrow_mut() {
@@ -175,9 +254,9 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
         });
     }
     {
-        let (lost, stopped, app, tick, win, gl, url_for) =
-            (lost.clone(), stopped.clone(), app.clone(), tick.clone(), window.clone(), gl.clone(), url_for.clone());
-        listen(&canvas, "webglcontextrestored", true, move |_: Event| {
+        let (lost, stopped, app, tick, raf, win, gl, url_for) =
+            (lost.clone(), stopped.clone(), app.clone(), tick.clone(), raf.clone(), window.clone(), gl.clone(), url_for.clone());
+        listen(&mut listeners, &canvas, "webglcontextrestored", true, move |_: Event| {
             let Ok(mut app) = app.try_borrow_mut() else { return };
             let now = win.performance().map_or(0.0, |p| p.now());
             match render::Renderer::new(gl.clone()) {
@@ -191,20 +270,31 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
             drop(app);
             if !lost.get() && stopped.replace(false) {
                 if let Some(cb) = tick.borrow().as_ref() {
-                    win.request_animation_frame(cb.as_ref().unchecked_ref()).ok();
+                    raf.set(win.request_animation_frame(cb.as_ref().unchecked_ref()).ok());
                 }
             }
         });
     }
-    let next = tick.clone();
-    let win = window.clone();
+    // The callback holds only a weak reference to its own cell: the `Game`
+    // owns the strong one, so dropping the game ends the loop.
+    let next = Rc::downgrade(&tick);
+    let (win, raf_slot, frame_root) = (window.clone(), raf.clone(), root.clone());
     *tick.borrow_mut() = Some(Closure::new(move |t: f64| {
+        raf_slot.set(None);
         if lost.get() {
             stopped.set(true);
             return;
         }
-        let w = root.client_width().max(1) as f64;
-        let h = root.client_height().max(1) as f64;
+        if !frame_root.is_connected() {
+            // The container has left the page: the game stops, once this
+            // callback has returned (it cannot free itself from inside).
+            let root = frame_root.clone();
+            let later = Closure::once_into_js(move || stop(root));
+            win.set_timeout_with_callback_and_timeout_and_arguments_0(later.unchecked_ref(), 0).ok();
+            return;
+        }
+        let w = frame_root.client_width().max(1) as f64;
+        let h = frame_root.client_height().max(1) as f64;
         let dpr = win.device_pixel_ratio().clamp(1.0, 2.0);
         let (pw, ph) = ((w * dpr).round() as u32, (h * dpr).round() as u32);
         if canvas.width() != pw || canvas.height() != ph {
@@ -212,12 +302,15 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
             canvas.set_height(ph);
         }
         app.borrow_mut().frame(t, w, h, dpr);
-        if let Some(cb) = next.borrow().as_ref() {
-            win.request_animation_frame(cb.as_ref().unchecked_ref()).ok();
+        if let Some(tick) = next.upgrade() {
+            if let Some(cb) = tick.borrow().as_ref() {
+                raf_slot.set(win.request_animation_frame(cb.as_ref().unchecked_ref()).ok());
+            }
         }
     }));
     if let Some(cb) = tick.borrow().as_ref() {
-        window.request_animation_frame(cb.as_ref().unchecked_ref())?;
+        raf.set(Some(window.request_animation_frame(cb.as_ref().unchecked_ref())?));
     }
+    GAMES.with(|games| games.borrow_mut().push(Game { root, gl, listeners, tick, raf }));
     Ok(())
 }
