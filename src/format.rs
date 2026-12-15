@@ -44,10 +44,10 @@ pub fn fmt_duration(seconds: f64) -> String {
     // Whole seconds from here on, rounded before the unit is chosen, so
     // 59.96 s reads "1 min 0 s" rather than "60.0 s".
     let r = s.round();
+    let m = (r / 60.0).round();
     if r < 3_600.0 {
         format!("{} min {} s", (r / 60.0) as u64, (r % 60.0) as u64)
-    } else if r < 86_400.0 * 2.0 {
-        let m = (r / 60.0).round();
+    } else if m < 1_440.0 * 2.0 {
         format!("{} h {} min", (m / 60.0) as u64, (m % 60.0) as u64)
     } else if r < 86_400.0 * 365.25 {
         format!("{} days", fmt_num(r / 86_400.0, 0))
@@ -75,5 +75,6 @@ mod tests {
         assert_eq!(fmt_duration(59.94), "59.9 s");
         assert_eq!(fmt_duration(59.96), "1 min 0 s");
         assert_eq!(fmt_duration(3_599.7), "1 h 0 min");
+        assert_eq!(fmt_duration(172_790.0), "2 days");
     }
 }
