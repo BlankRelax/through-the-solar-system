@@ -114,20 +114,17 @@ impl Sim {
             }
             Motion::Lunar => {
                 let (_, ps, pb) = parent.unwrap();
-                let l = (218.316_5 + 13.176_396_48 * days).to_radians();
+                let (dir_ecl, km) = astro::moon_from_earth(days);
+                // The mean plane of the orbit, 5.145° to the ecliptic, its
+                // node regressing once in 18.6 years.
                 let node = (125.044_5 - 0.052_953_8 * days).to_radians();
                 let incl = 5.145_f64.to_radians();
-                let u = l - node;
-                let dir_ecl = DVec3::new(
-                    node.cos() * u.cos() - node.sin() * u.sin() * incl.cos(),
-                    node.sin() * u.cos() + node.cos() * u.sin() * incl.cos(),
-                    u.sin() * incl.sin(),
-                );
                 let n_ecl = DVec3::new(incl.sin() * node.sin(), -incl.sin() * node.cos(), incl.cos());
                 orbit_normal = astro::ecl_to_render(n_ecl);
                 let dir = astro::ecl_to_render(dir_ecl);
+                // Drawn at the mean distance, so it stays on its orbit line.
                 let d = astro::moon_display_distance(ps.radius, 384_400.0, pb.radius_km);
-                (ps.pos + dir * d, ps.au + dir_ecl * (384_400.0 / astro::AU_KM))
+                (ps.pos + dir * d, ps.au + dir_ecl * (km / astro::AU_KM))
             }
             Motion::Moon { a_km, period_days, phase, incl } => {
                 let (_, ps, pb) = parent.unwrap();
@@ -146,8 +143,12 @@ impl Sim {
             Spin::Iau { ra, dec, w0, rate } => astro::iau_frame(ra, dec, w0, rate, days),
             Spin::Simple { hours } => astro::simple_frame(hours, days),
             Spin::Locked => {
-                let toward_parent = parent.map(|(_, ps, _)| ps.pos - pos).unwrap_or(DVec3::X);
-                Frame::from_pole_and_prime(orbit_normal, toward_parent)
+                let (toward_parent, parent_pole) = parent.map_or((DVec3::X, DVec3::Y), |(_, ps, _)| (ps.pos - pos, ps.frame.y));
+                // North is on the planet's north side (the IAU convention), so
+                // a moon on a backward orbit, like Triton, spins backward
+                // about it rather than having its poles swapped.
+                let pole = if orbit_normal.dot(parent_pole) < 0.0 { -orbit_normal } else { orbit_normal };
+                Frame::from_pole_and_prime(pole, toward_parent)
             }
             Spin::FaceSun => {
                 let to_sun = (-pos).normalize_or(DVec3::Y);
@@ -219,6 +220,24 @@ mod tests {
     }
 
     #[test]
+    fn voyagers_cross_the_heliopause_where_they_did() {
+        // The heliosphere's facts: Voyager 1 crossed at 121.6 AU on 25 August
+        // 2012, Voyager 2 at about 119 AU on 5 November 2018.
+        let at = |ms| Sim::new(astro::days_from_unix_ms(ms));
+        let (v1, v2, earth) = (index_of("voyager-1").unwrap(), index_of("voyager-2").unwrap(), index_of("earth").unwrap());
+        let r1 = at(1_345_852_800_000.0).states[v1].au.length();
+        let r2 = at(1_541_376_000_000.0).states[v2].au.length();
+        assert!((r1 - 121.6).abs() < 0.2 && (r2 - 119.0).abs() < 0.2, "{r1} {r2}");
+        // Voyager 1 passed one light-day from Earth in November 2026.
+        let light_days = |ms| {
+            let sim = at(ms);
+            (sim.states[v1].au - sim.states[earth].au).length() * astro::LIGHT_SECONDS_PER_AU / 86_400.0
+        };
+        let (nov, dec) = (light_days(1_793_491_200_000.0), light_days(1_796_083_200_000.0));
+        assert!(nov < 1.0 && dec > 1.0, "{nov} {dec}");
+    }
+
+    #[test]
     fn moons_stay_outside_their_planets_and_rings() {
         let sim = Sim::new(9000.0);
         for (i, b) in BODIES.iter().enumerate() {
@@ -236,23 +255,53 @@ mod tests {
     }
 
     #[test]
-    fn moon_is_full_when_opposite_the_sun() {
-        // Full moon on 2025-03-14 06:55 UTC (total lunar eclipse).
-        let days = astro::days_from_unix_ms(1_741_935_300_000.0);
-        let sim = Sim::new(days);
-        let earth = sim.states[index_of("earth").unwrap()].au;
-        let moon = sim.states[index_of("moon").unwrap()].au;
-        let elongation = (moon - earth).normalize().dot(earth.normalize());
-        assert!(elongation > 0.97, "{elongation}");
+    fn moon_is_new_and_full_on_time() {
+        // New and full moons at total eclipses (UTC). At new moon the Moon's
+        // ecliptic longitude is the Sun's; at full moon it is opposite.
+        let events = [
+            (934_369_680_000.0, 0.0),     // 1999-08-11 11:08, new (solar eclipse)
+            (948_429_600_000.0, 180.0),   // 2000-01-21 04:40, full (lunar eclipse)
+            (1_503_340_200_000.0, 0.0),   // 2017-08-21 18:30, new (solar eclipse)
+            (1_667_905_320_000.0, 180.0), // 2022-11-08 11:02, full (lunar eclipse)
+            (1_712_600_460_000.0, 0.0),   // 2024-04-08 18:21, new (solar eclipse)
+            (1_741_935_300_000.0, 180.0), // 2025-03-14 06:55, full (lunar eclipse)
+            (1_772_537_880_000.0, 180.0), // 2026-03-03 11:38, full (lunar eclipse)
+        ];
+        let lon = |v: DVec3| v.y.atan2(v.x).to_degrees();
+        for (ms, phase) in events {
+            let sim = Sim::new(astro::days_from_unix_ms(ms));
+            let earth = sim.states[index_of("earth").unwrap()].au;
+            let moon = sim.states[index_of("moon").unwrap()].au - earth;
+            let off = (lon(moon) - lon(-earth) - phase + 540.0).rem_euclid(360.0) - 180.0;
+            assert!(off.abs() < 0.5, "{ms}: {off}°");
+            // An eclipse needs the Moon near a node of its orbit, on the ecliptic.
+            let lat = (moon.z / moon.length()).asin().to_degrees();
+            assert!(lat.abs() < 0.7, "{ms}: latitude {lat}°");
+        }
     }
 
     #[test]
     fn locked_moons_face_their_planet() {
         let sim = Sim::new(1234.5);
-        let i = index_of("moon").unwrap();
-        let p = sim.parent[i].unwrap();
-        let to_earth = (sim.states[p].pos - sim.states[i].pos).normalize();
-        assert!(sim.states[i].frame.x.dot(to_earth) > 0.99);
+        for (i, b) in BODIES.iter().enumerate().filter(|(_, b)| matches!(b.spin, Spin::Locked)) {
+            let p = sim.parent[i].unwrap();
+            let to_planet = (sim.states[p].pos - sim.states[i].pos).normalize();
+            assert!(sim.states[i].frame.x.dot(to_planet) > 0.99, "{}", b.id);
+            assert!(sim.states[i].frame.y.dot(sim.states[p].frame.y) > 0.0, "{}'s north pole is on the south side", b.id);
+        }
+    }
+
+    #[test]
+    fn triton_spins_backward_about_a_north_pole_on_neptunes_side() {
+        // Triton orbits backward. By the IAU convention its north pole is on
+        // the same side as Neptune's and it spins backward about it, so its
+        // southern polar cap, which Voyager 2 saw, is drawn in the south.
+        let (n, t) = (index_of("neptune").unwrap(), index_of("triton").unwrap());
+        let (now, later) = (Sim::new(1234.5), Sim::new(1234.6));
+        let triton = now.states[t].frame;
+        assert!(triton.y.dot(now.states[n].frame.y) > 0.5);
+        let turn = triton.x.cross(later.states[t].frame.x).dot(triton.y);
+        assert!(turn < 0.0, "{turn}");
     }
 
     #[test]

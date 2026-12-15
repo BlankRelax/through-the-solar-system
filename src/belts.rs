@@ -82,10 +82,14 @@ pub fn inner_belts() -> Vec<f32> {
     let n = (JUPITER_N_DEG_PER_CENTURY / 36_525.0).to_radians();
     for k in 0..3_000 {
         let lead = if k % 2 == 0 { 60.0 } else { -60.0 };
-        let phase = (JUPITER_L0_DEG + lead + rng.normal() * 14.0).to_radians();
+        let lon = (JUPITER_L0_DEG + lead + rng.normal() * 14.0).to_radians();
         let a = 5.203 + rng.normal() * 0.07;
         let inc = (rng.normal() * 12.0).abs().to_radians();
-        p.add(a, inc, rng.f() * TAU, phase, n, rng.range(0.7, 1.3), [0.75, 0.62, 0.5]);
+        // The phase is measured from the node, so take the node off the
+        // longitude; otherwise a random node scatters the clouds all round
+        // Jupiter's orbit.
+        let node = rng.f() * TAU;
+        p.add(a, inc, node, lon - node, n, rng.range(0.7, 1.3), [0.75, 0.62, 0.5]);
     }
     out
 }
@@ -162,5 +166,30 @@ mod tests {
         assert_eq!(in_gap, 0);
         assert_eq!(outer_belts().len() % STRIDE, 0);
         assert_eq!(oort_cloud().len() % STRIDE, 0);
+    }
+
+    #[test]
+    fn trojans_gather_60_degrees_ahead_of_and_behind_jupiter() {
+        // A particle's ecliptic longitude at `days`, placed as belt.vert does.
+        let longitude = |p: &[f32], days: f64| {
+            let (i, node, u) = (p[1] as f64, p[2] as f64, p[3] as f64 + p[4] as f64 * days);
+            let x = node.cos() * u.cos() - node.sin() * u.sin() * i.cos();
+            let y = node.sin() * u.cos() + node.cos() * u.sin() * i.cos();
+            y.atan2(x)
+        };
+        let inner = inner_belts();
+        let trojans: Vec<&[f32]> = inner.chunks(STRIDE).filter(|p| p[0] > 4.0).collect();
+        assert_eq!(trojans.len(), 3_000);
+        for days in [0.0, 9_480.0] {
+            let jupiter = (JUPITER_L0_DEG + JUPITER_N_DEG_PER_CENTURY * days / 36_525.0).to_radians();
+            let (mut ahead, mut behind) = (0, 0);
+            for p in &trojans {
+                let off = ((longitude(p, days) - jupiter).to_degrees() + 180.0).rem_euclid(360.0) - 180.0;
+                ahead += usize::from((off - 60.0).abs() < 40.0);
+                behind += usize::from((off + 60.0).abs() < 40.0);
+            }
+            // Each cloud has 1,500 members, spread by about 14°.
+            assert!(ahead > 1_400 && behind > 1_400, "day {days}: {ahead} ahead, {behind} behind");
+        }
     }
 }
