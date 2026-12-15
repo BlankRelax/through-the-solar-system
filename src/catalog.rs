@@ -404,7 +404,7 @@ pub static BODIES: &[Body] = &[
             idea(Leading, "The Sun was born in a cluster with hundreds or thousands of siblings. Short-lived isotopes such as aluminium-26 in meteorites suggest a nearby massive star or supernova seeded the young Solar System."),
             idea(Debated, "Will the red-giant Sun swallow Earth? Mercury and Venus will be engulfed; whether Earth escapes depends on how much mass the Sun loses (widening Earth's orbit), and models disagree."),
         ],
-        missions: &["SOHO (ESA/NASA, 1995–)", "Solar Dynamics Observatory (NASA, 2010–)", "Parker Solar Probe (NASA, 2018–)", "Solar Orbiter (ESA/NASA, 2020–)", "Aditya-L1 (ISRO, 2023–)"],
+        missions: &["SOHO (ESA/NASA, 1995–)", "Solar Dynamics Observatory (NASA, 2010–)", "Parker Solar Probe (NASA, 2018–)", "Solar Orbiter (ESA/NASA, 2020–)", "Aditya-L1 (ISRO, 2023–)", "Proba-3 (ESA, 2024–; artificial eclipses)", "PUNCH (NASA, 2025–)"],
     },
     // -------------------------------------------------------------- Mercury
     Body {
@@ -487,7 +487,7 @@ pub static BODIES: &[Body] = &[
             fact("After the Moon it is the brightest natural object in the night sky.", NASA),
         ],
         ideas: &[
-            idea(Supported, "Venus is volcanically active today. Comparing Magellan radar images taken months apart, researchers in 2023 found a volcanic vent near Maat Mons that changed shape and grew — the strongest evidence yet of a current eruption."),
+            idea(Supported, "Venus is volcanically active today. Comparing Magellan radar images taken months apart, researchers in 2023 found a volcanic vent near Maat Mons that changed shape and grew — the strongest evidence yet of a current eruption. In 2024 a second team found what look like fresh lava flows at Sif Mons and in Niobe Planitia in the same 1990–92 radar data."),
             idea(Debated, "Did Venus once have oceans? Some climate models allow liquid water for billions of years; others suggest the young planet was always too hot for water to rain out. NASA's DAVINCI and VERITAS missions, whose funding has been contested since 2025, and ESA's EnVision, due to launch in 2031, aim to find out."),
             idea(Disputed, "In 2020 astronomers reported phosphine gas in the clouds, a possible sign of life. Later analyses disputed the detection and its interpretation, and it remains unconfirmed."),
             idea(Open, "Why does Venus spin backwards? A giant impact, or slow tidal and atmospheric forces that flipped or reversed its spin, have both been proposed."),
@@ -681,7 +681,7 @@ pub static BODIES: &[Body] = &[
             ("Discovered", "1877, Asaph Hall"),
         ],
         facts: &[
-            fact("Deimos is one of the smallest moons in the Solar System, about 15 km across at its longest.", NASA),
+            fact("Deimos is the smaller of Mars's two moons, about 15 km across at its longest.", NASA),
             fact("Its surface looks smoother than Phobos's because a blanket of loose dust and rock fills in many of its craters.", NASA),
             fact("Unlike Phobos, Deimos orbits beyond the point where its orbital period matches Mars's day, so it is very slowly drifting away.", NASA),
         ],
@@ -702,7 +702,7 @@ pub static BODIES: &[Body] = &[
         stats: &[
             ("Location", "about 2.1–3.3 AU from the Sun"),
             ("Total mass", "about 3% of the Moon's"),
-            ("Known asteroids", "more than 1.4 million (all regions)"),
+            ("Known asteroids", "about 1.6 million (all regions, 2026)"),
             ("Largest member", "Ceres, about a quarter of the belt's mass"),
         ],
         facts: &[
@@ -818,7 +818,7 @@ pub static BODIES: &[Body] = &[
             ("Year", "11.86 Earth years"),
             ("Day", "9 h 56 min — the shortest of any planet"),
             ("Axial tilt", "3.1°"),
-            ("Moons", "95+ known"),
+            ("Moons", "115 known (2026)"),
         ],
         facts: &[
             fact("Jupiter is more than twice as massive as all the other planets put together.", NASA),
@@ -899,11 +899,12 @@ pub static BODIES: &[Body] = &[
             fact("Its surface is among the youngest in the Solar System, perhaps 40–90 million years old, judging by how few craters it has.", NASA),
             fact("The reddish-brown cracks (lineae) crisscrossing the ice are thought to be fractures where material from below has welled up.", NASA),
             fact("NASA's Europa Clipper launched in October 2024 and is due to arrive in 2030 to make about 50 close flybys.", JPL),
+            fact("In 2023 the James Webb Space Telescope found carbon dioxide concentrated in Tara Regio, a young, disrupted patch of the surface — most likely carried up from the ocean below.", "NASA / ESA / CSA JWST"),
         ],
         ideas: &[
             idea(Open, "Could Europa's ocean support life? It probably has water, chemical energy and the right elements; nobody knows whether life ever started there."),
             idea(Disputed, "Water plumes: Hubble saw possible plumes in 2012 and 2016, and Galileo data were later reinterpreted as passing through one, but repeated searches have not confirmed them."),
-            idea(Debated, "How thick is the ice? Estimates run from a few kilometres to over 25 km, which matters for whether ocean material can reach the surface."),
+            idea(Debated, "How thick is the ice? Estimates run from a few kilometres to over 25 km, which matters for whether ocean material can reach the surface. A 2024 study of how its largest impact basins formed argues for a shell at least 20 km thick."),
         ],
         missions: &["Galileo (NASA, 1995–2003)", "Juno flyby (NASA, 2022)", "Europa Clipper (NASA, arriving 2030)", "JUICE flybys (ESA, 2030s)"],
     },
@@ -935,6 +936,8 @@ pub static BODIES: &[Body] = &[
             fact("It is the only moon known to make its own magnetic field, discovered by Galileo in 1996.", GALILEO),
             fact("Hubble watched Ganymede's auroras rock back and forth less than expected, indicating a salty ocean beneath the ice that damps them (2015).", "NASA / ESA Hubble"),
             fact("ESA's JUICE is due to enter orbit around Ganymede in 2034, the first spacecraft to orbit a moon other than our own.", ESA),
+            fact("Its hidden ocean is estimated to be about 100 km deep, under some 150 km of ice, and to hold more water than all the water on Earth's surface.", "NASA / ESA Hubble"),
+            fact("Juno's flyby in June 2021 found mineral salts, including ammonium chloride, and organic compounds on the surface — probably left by brines that reached it from below.", JUNO),
         ],
         ideas: &[idea(Debated, "Ganymede's ocean may be sandwiched between layers of different kinds of ice, or it may sit directly on rock, which would make it more favourable for chemistry that could support life.")],
         missions: &["Galileo (NASA, 1995–2003)", "Juno flyby (NASA, 2021)", "JUICE (ESA, orbit from 2034)"],
@@ -1122,7 +1125,7 @@ pub static BODIES: &[Body] = &[
             fact("NASA's Dragonfly, a nuclear-powered rotorcraft, is due to launch in 2028 and arrive in 2034 to fly between sites on Titan's surface.", NASA),
         ],
         ideas: &[
-            idea(Debated, "Cassini measured Titan flexing under Saturn's tides, long read as evidence of a subsurface water ocean; a 2025 reanalysis argued the data fit a slushy, partly frozen layer better."),
+            idea(Debated, "Cassini measured Titan flexing under Saturn's tides, long read as evidence of a subsurface water ocean; a 2025 reanalysis of Cassini's radio tracking (Petricca et al., Nature) found so much tidal energy being lost inside Titan that layers of slush under a thick ice shell, with only pockets of liquid water, fit the data better."),
             idea(Speculative, "Could life use liquid methane instead of water? Chemists have proposed exotic cell membranes that could work in Titan's seas, but whether such chemistry is possible is unknown."),
         ],
         missions: &["Voyager 1 (NASA, 1980)", "Cassini–Huygens (NASA/ESA/ASI, 2004–2017)", "Dragonfly (NASA, arriving 2034)"],
@@ -1169,7 +1172,7 @@ pub static BODIES: &[Body] = &[
         ideas: &[
             idea(Leading, "What knocked Uranus over? The leading idea is one or more giant collisions with Earth-sized bodies during its formation; an alternative involves slow gravitational interactions with a former large moon."),
             idea(Supported, "Voyager 2 may have seen Uranus at an unusual moment: a 2024 reanalysis found the solar wind was strongly compressed during the flyby, distorting the magnetosphere we measured."),
-            idea(Open, "Why does Uranus give off so little internal heat compared with Neptune? Its interior may be layered in a way that traps heat, or the giant impact may have drained it."),
+            idea(Open, "Why does Uranus give off so little internal heat? Voyager 2 found almost none; two 2025 analyses of decades of observations found a small excess, about 12–15% more energy out than in, where Neptune gives off more than twice what it receives. A layered interior that traps heat, or a giant impact that drained it early, are the main explanations."),
         ],
         missions: &["Voyager 2 (NASA, flyby January 1986)", "Proposed: Uranus Orbiter and Probe — top flagship priority of the 2022 U.S. planetary science decadal survey"],
     },
@@ -1385,7 +1388,7 @@ pub static BODIES: &[Body] = &[
         look: Look { dot: [0.7, 0.8, 1.0], ..Look::NONE },
         stats: &[
             ("Location", "about 30–50 AU from the Sun"),
-            ("Known objects", "thousands catalogued"),
+            ("Known objects", "about 8,500 trans-Neptunian objects (2026)"),
             ("First found after Pluto", "1992, (15760) Albion"),
             ("Largest members", "Pluto, Eris (scattered disc), Haumea, Makemake"),
         ],
@@ -1454,13 +1457,13 @@ pub static BODIES: &[Body] = &[
             color: [0.9, 0.9, 0.92],
             color2: [0.62, 0.42, 0.42],
             craters: 0.2,
-            shape: [1.0, 0.44, 0.734],
+            shape: [1.0, 0.49, 0.734],
             rings: Some(Rings { inner: 1.92, outer: 2.02, tex: None, color: [0.8, 0.8, 0.82], opacity: 0.4 }),
             dot: [0.95, 0.95, 0.97],
             ..Look::ROCK
         },
         stats: &[
-            ("Size", "about 2,320 × 1,700 × 1,030 km"),
+            ("Size", "about 2,320 × 1,700 × 1,140 km"),
             ("Distance from Sun", "43 AU average"),
             ("Year", "about 284 Earth years"),
             ("Day", "3.9 hours"),
@@ -1505,8 +1508,12 @@ pub static BODIES: &[Body] = &[
             fact("Its surface is covered in frozen methane, which gives it a reddish-brown tint.", NASA),
             fact("When it passed in front of a star in 2011, the starlight vanished and returned abruptly, showing it has no substantial global atmosphere.", "Ortiz et al., Nature (2012)"),
             fact("Hubble discovered a small, dark moon around it in 2016.", "NASA / ESA Hubble"),
+            fact("In 2025 the James Webb Space Telescope detected methane gas at Makemake — only the second trans-Neptunian object after Pluto known to give off gas — though whether it comes from a thin atmosphere or from plumes is not known.", "NASA / ESA / CSA JWST"),
         ],
-        ideas: &[idea(Open, "Makemake may have localised, temporary atmosphere or activity; how volatile ices move around on its surface is still being studied.")],
+        ideas: &[
+            idea(Supported, "Its methane may be freshly made inside it. JWST measurements of hydrogen and carbon isotopes in the surface methane (2024) point to methane produced by hot chemistry in a warm rocky core, above about 150 °C, and brought up since, rather than left over from the Solar System's birth."),
+            idea(Open, "Makemake may have localised, temporary atmosphere or activity; how volatile ices move around on its surface is still being studied."),
+        ],
         missions: &["None yet: studied by telescopes"],
     },
     Body {
@@ -1540,7 +1547,10 @@ pub static BODIES: &[Body] = &[
             fact("Its orbit is tilted 44° to the plane of the planets.", MPC),
             fact("It is named after the Greek goddess of strife and discord; its moon Dysnomia after her daughter, the spirit of lawlessness.", IAU),
         ],
-        ideas: &[idea(Open, "Eris reflects about 96% of the light that hits it. Its atmosphere may currently be frozen onto the surface as fresh frost, and might partly thaw when it swings in to 38 AU in about 250 years.")],
+        ideas: &[
+            idea(Supported, "Its methane may be freshly made inside it. JWST measurements of hydrogen and carbon isotopes in the surface methane (2024) point to methane produced by hot chemistry in a warm rocky core, above about 150 °C, and brought up since, rather than left over from the Solar System's birth."),
+            idea(Open, "Eris reflects about 96% of the light that hits it. Its atmosphere may currently be frozen onto the surface as fresh frost, and might partly thaw when it swings in to 38 AU in about 250 years."),
+        ],
         missions: &["None yet: studied by telescopes"],
     },
     // --------------------------------------------------------------- comets
@@ -1634,6 +1644,7 @@ pub static BODIES: &[Body] = &[
             fact("It launched 16 days before Voyager 1, on a slower route that let it visit all four giant planets.", VOYAGER),
             fact("It crossed the heliopause into interstellar space on 5 November 2018, at about 119 AU.", VOYAGER),
             fact("Like Voyager 1, it carries a gold-plated record of sounds and images from Earth.", VOYAGER),
+            fact("Its power source loses about 4 W a year. NASA switched off its low-energy charged-particle instrument in March 2025, and in 2026 engineers freed up more power by swapping some of its devices for lower-power ones.", VOYAGER),
         ],
         ideas: &[idea(Open, "How long can it keep working? Engineers switch off instruments and heaters one by one to stretch its fading nuclear power; it may keep at least one instrument running into the 2030s.")],
         missions: &["Position shown is approximate"],
@@ -1688,9 +1699,10 @@ pub static BODIES: &[Body] = &[
             fact("It was the first spacecraft to enter interstellar space, crossing the heliopause on 25 August 2012.", VOYAGER),
             fact("On 14 February 1990 it turned around and photographed Earth from about 6 billion km away: the 'Pale Blue Dot'.", JPL),
             fact("It carries the Golden Record, with greetings in 55 languages, music and sounds of Earth.", VOYAGER),
-            fact("Even so, it will take about 300 years to reach the inner edge of the Oort cloud and perhaps 30,000 years to pass through it.", NASA),
+            fact("Fast as it is, it will take about 300 years to reach the inner edge of the Oort cloud and perhaps 30,000 years to pass through it.", NASA),
+            fact("Its plutonium power source loses about 4 W a year. NASA switched off its cosmic-ray detector in February 2025 and its low-energy charged-particle instrument in April 2026, leaving two science instruments running.", VOYAGER),
         ],
-        ideas: &[idea(Open, "Its power supply is slowly fading; engineers have been switching off instruments to keep it going, and it may fall silent around 2030.")],
+        ideas: &[idea(Open, "How long can it keep working? Engineers switch off instruments and heaters one by one to stretch its fading nuclear power, and hope to keep at least one instrument running into the 2030s; any fault could end the mission sooner.")],
         missions: &["Position shown is approximate"],
     },
     // ---------------------------------------------------------- far outskirts
@@ -1723,6 +1735,7 @@ pub static BODIES: &[Body] = &[
             fact("It never comes closer than about 76 AU, so Neptune's gravity cannot explain how it got onto this orbit.", NASA),
             fact("It is one of the reddest objects known in the Solar System.", NASA),
             fact("It reaches its closest point to the Sun around 2076 — a rare chance to study it.", JPL),
+            fact("Sedna is one of only four known 'sednoids' — with 2012 VP113, Leleākūhonua and 2023 KQ14 ('Ammonite', found in 2025) — whose closest approaches to the Sun lie beyond about 60 AU, out of Neptune's reach.", "Chen et al., Nature Astronomy (2025)"),
         ],
         ideas: &[idea(Debated, "What put Sedna on its detached orbit? Leading ideas: a star that passed close to the young Sun in its birth cluster, or the gravity of an undiscovered distant planet.")],
         missions: &["None: studied by telescopes"],
@@ -1749,7 +1762,7 @@ pub static BODIES: &[Body] = &[
             fact("No telescope has detected Planet Nine. The Vera C. Rubin Observatory, which released its first images in 2025, is expected to find it or rule out much of where it could be.", "Rubin Observatory"),
         ],
         ideas: &[
-            idea(Debated, "Does it exist? Some surveys argue the orbital clustering is an artefact of where telescopes happened to look (observational bias), which would remove the need for a planet."),
+            idea(Debated, "Does it exist? Some surveys argue the orbital clustering is an artefact of where telescopes happened to look (observational bias), which would remove the need for a planet. The sednoid 2023 KQ14, found in 2025, follows an orbit that does not line up with the other three, which its discoverers say makes the planet less likely, or puts it farther out than proposed."),
             idea(Speculative, "Alternatives to a planet include the combined gravity of a massive disc of small icy bodies, or even a primordial black hole of similar mass."),
             idea(Speculative, "If it exists, it might be the core of a giant planet ejected from the young Solar System, or a planet captured from another star."),
         ],
