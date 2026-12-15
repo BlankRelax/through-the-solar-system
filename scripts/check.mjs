@@ -1,6 +1,7 @@
 // Opens the built game (dist/) in headless Chrome, flies to a series of
-// objects, and saves a screenshot of each to .check/. Fails on any console
-// error, page exception or WebGL error.
+// objects, and saves a screenshot of each to .check/; then loses the WebGL
+// context and checks that the game comes back. Fails on any console error,
+// page exception or WebGL error.
 //
 //   node scripts/build.mjs && node scripts/check.mjs [ids...]
 //   PAGE=file:///.../dist-single/through-the-solar-system.html node scripts/check.mjs earth
@@ -172,6 +173,29 @@ for (const [n, id] of stops.entries()) {
   await sleep(800);
   await shot(`${String(n + 2).padStart(2, '0')}-${id}`);
 }
+
+// Lose the WebGL context on purpose and give it back: the game must say so
+// and stand still while it is gone, then draw and run again once it returns.
+const recovery = await evaluate(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const ext = document.querySelector('.tss-canvas').getContext('webgl2').getExtension('WEBGL_lose_context');
+  if (!ext) return 'WEBGL_lose_context is not available';
+  const date = () => document.querySelector('.tss-date').textContent;
+  ext.loseContext();
+  await wait(1000);
+  if (!document.querySelector('.tss-toast').textContent.startsWith('Graphics were interrupted')) return 'no notice while the context was lost';
+  const frozen = date();
+  await wait(1000);
+  if (date() !== frozen) return 'the clock ran on while the context was lost';
+  ext.restoreContext();
+  for (let t = 0; t < 60; t++) {
+    await wait(250);
+    if (date() !== frozen) return 'ok';
+  }
+  return 'the game did not resume after the context was restored';
+})()`);
+if (recovery !== 'ok') problems.push(`context loss: ${recovery}`);
+await shot(`${String(stops.length + 2).padStart(2, '0')}-restored`);
 
 const hud = await evaluate(`document.querySelector('.tss-hud').innerText`);
 const journal = await evaluate(`document.querySelector('.tss-journal-button').textContent`);

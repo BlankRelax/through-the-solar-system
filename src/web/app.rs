@@ -224,6 +224,20 @@ impl App {
         self.renderer.load_textures(url_for);
     }
 
+    /// The WebGL context is gone (a GPU reset, a phone evicting a background
+    /// tab). The frame loop stops, so the notice stays up until
+    /// `context_restored`.
+    pub fn context_lost(&mut self) {
+        self.ui.toast("Graphics were interrupted. Waiting for the browser to restore them.", self.now_ms);
+    }
+
+    /// The browser has given the context back: the scene is drawn with a
+    /// fresh renderer from the next frame.
+    pub fn context_restored(&mut self, renderer: Renderer, now_ms: f64) {
+        self.renderer = renderer;
+        self.ui.toast("Graphics restored.", now_ms);
+    }
+
     pub fn frame(&mut self, now_ms: f64, width: f64, height: f64, dpr: f64) {
         let dt = self.last_ms.map_or(0.0, |t| ((now_ms - t) / 1000.0).clamp(0.0, 0.1));
         self.last_ms = Some(now_ms);

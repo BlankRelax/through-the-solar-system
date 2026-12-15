@@ -94,19 +94,23 @@ impl Program {
     }
 }
 
-pub fn array_buffer(gl: &GL, data: &[f32], usage: u32) -> WebGlBuffer {
-    let buf = gl.create_buffer().expect("buffer");
+// Creating a GL object returns None once the context is lost (and on some
+// browsers when memory runs out), so none of these may panic: a panic inside
+// the frame callback would stop the game for good.
+
+pub fn array_buffer(gl: &GL, data: &[f32], usage: u32) -> Option<WebGlBuffer> {
+    let buf = gl.create_buffer()?;
     gl.bind_buffer(GL::ARRAY_BUFFER, Some(&buf));
     gl.buffer_data_with_array_buffer_view(GL::ARRAY_BUFFER, &js_sys::Float32Array::from(data), usage);
-    buf
+    Some(buf)
 }
 
 /// A vertex array over one interleaved float buffer. `layout` lists
 /// (location, component count) in order.
-pub fn vertex_array(gl: &GL, data: &[f32], layout: &[(u32, i32)], indices: Option<&[u16]>) -> WebGlVertexArrayObject {
-    let vao = gl.create_vertex_array().expect("vao");
+pub fn vertex_array(gl: &GL, data: &[f32], layout: &[(u32, i32)], indices: Option<&[u16]>) -> Option<WebGlVertexArrayObject> {
+    let vao = gl.create_vertex_array()?;
     gl.bind_vertex_array(Some(&vao));
-    array_buffer(gl, data, GL::STATIC_DRAW);
+    array_buffer(gl, data, GL::STATIC_DRAW)?;
     let stride: i32 = layout.iter().map(|&(_, n)| n).sum::<i32>() * 4;
     let mut offset = 0;
     for &(loc, n) in layout {
@@ -115,16 +119,16 @@ pub fn vertex_array(gl: &GL, data: &[f32], layout: &[(u32, i32)], indices: Optio
         offset += n * 4;
     }
     if let Some(idx) = indices {
-        let ib = gl.create_buffer().expect("index buffer");
+        let ib = gl.create_buffer()?;
         gl.bind_buffer(GL::ELEMENT_ARRAY_BUFFER, Some(&ib));
         gl.buffer_data_with_array_buffer_view(GL::ELEMENT_ARRAY_BUFFER, &js_sys::Uint16Array::from(idx), GL::STATIC_DRAW);
     }
     gl.bind_vertex_array(None);
-    vao
+    Some(vao)
 }
 
-pub fn solid_texture(gl: &GL, rgba: [u8; 4]) -> WebGlTexture {
-    let tex = gl.create_texture().expect("texture");
+pub fn solid_texture(gl: &GL, rgba: [u8; 4]) -> Option<WebGlTexture> {
+    let tex = gl.create_texture()?;
     gl.bind_texture(GL::TEXTURE_2D, Some(&tex));
     let _ = gl.tex_image_2d_with_i32_and_i32_and_i32_and_format_and_type_and_opt_u8_array(
         GL::TEXTURE_2D,
@@ -137,11 +141,11 @@ pub fn solid_texture(gl: &GL, rgba: [u8; 4]) -> WebGlTexture {
         GL::UNSIGNED_BYTE,
         Some(&rgba),
     );
-    tex
+    Some(tex)
 }
 
-pub fn image_texture(gl: &GL, img: &HtmlImageElement, wrap_s: u32, anisotropy: f32) -> WebGlTexture {
-    let tex = gl.create_texture().expect("texture");
+pub fn image_texture(gl: &GL, img: &HtmlImageElement, wrap_s: u32, anisotropy: f32) -> Option<WebGlTexture> {
+    let tex = gl.create_texture()?;
     gl.bind_texture(GL::TEXTURE_2D, Some(&tex));
     let _ = gl.tex_image_2d_with_u32_and_u32_and_html_image_element(GL::TEXTURE_2D, 0, GL::RGBA as i32, GL::RGBA, GL::UNSIGNED_BYTE, img);
     gl.generate_mipmap(GL::TEXTURE_2D);
@@ -153,5 +157,5 @@ pub fn image_texture(gl: &GL, img: &HtmlImageElement, wrap_s: u32, anisotropy: f
         // EXT_texture_filter_anisotropic: TEXTURE_MAX_ANISOTROPY_EXT
         gl.tex_parameterf(GL::TEXTURE_2D, 0x84FE, anisotropy);
     }
-    tex
+    Some(tex)
 }

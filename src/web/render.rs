@@ -108,13 +108,17 @@ pub struct Renderer {
     anisotropy: f32,
 }
 
-fn indexed(gl: &GL, verts: &[f32], idx: &[u16], layout: &[(u32, i32)]) -> Mesh {
-    Mesh { vao: gl::vertex_array(gl, verts, layout, Some(idx)), count: idx.len() as i32 }
+/// The error when a GL object cannot be created, usually because the context
+/// has just been lost.
+const NO_GL: &str = "cannot create WebGL objects";
+
+fn indexed(gl: &GL, verts: &[f32], idx: &[u16], layout: &[(u32, i32)]) -> Result<Mesh, String> {
+    Ok(Mesh { vao: gl::vertex_array(gl, verts, layout, Some(idx)).ok_or(NO_GL)?, count: idx.len() as i32 })
 }
 
-fn points(gl: &GL, data: &[f32], layout: &[(u32, i32)]) -> Mesh {
+fn points(gl: &GL, data: &[f32], layout: &[(u32, i32)]) -> Result<Mesh, String> {
     let stride: i32 = layout.iter().map(|&(_, n)| n).sum();
-    Mesh { vao: gl::vertex_array(gl, data, layout, None), count: data.len() as i32 / stride }
+    Ok(Mesh { vao: gl::vertex_array(gl, data, layout, None).ok_or(NO_GL)?, count: data.len() as i32 / stride })
 }
 
 /// Every texture the catalogue asks for, plus the Milky Way.
@@ -147,25 +151,25 @@ impl Renderer {
         let shell = p("shell", &[include_str!("shaders/shell.vert")], &[include_str!("shaders/shell.frag")])?;
 
         let (sv, si) = mesh::sphere(128, 64);
-        let sphere = indexed(&gl, &sv, &si, &[(0, 3), (1, 2)]);
+        let sphere = indexed(&gl, &sv, &si, &[(0, 3), (1, 2)])?;
         let (sv, si) = mesh::sphere(64, 32);
-        let sphere_lo = indexed(&gl, &sv, &si, &[(0, 3), (1, 2)]);
+        let sphere_lo = indexed(&gl, &sv, &si, &[(0, 3), (1, 2)])?;
         let ann = mesh::annulus(256);
-        let annulus = Mesh { vao: gl::vertex_array(&gl, &ann, &[(0, 3)], None), count: ann.len() as i32 / 3 };
-        let empty = gl.create_vertex_array().ok_or("vao")?;
-        let star_points = points(&gl, &mesh::stars(9_000), &[(0, 3), (1, 1), (2, 3)]);
+        let annulus = Mesh { vao: gl::vertex_array(&gl, &ann, &[(0, 3)], None).ok_or(NO_GL)?, count: ann.len() as i32 / 3 };
+        let empty = gl.create_vertex_array().ok_or(NO_GL)?;
+        let star_points = points(&gl, &mesh::stars(9_000), &[(0, 3), (1, 1), (2, 3)])?;
         let belt_layout = [(0, 4), (1, 2), (2, 3)];
-        let inner = points(&gl, &belts::inner_belts(), &belt_layout);
-        let outer = points(&gl, &belts::outer_belts(), &belt_layout);
-        let oort = points(&gl, &belts::oort_cloud(), &belt_layout);
+        let inner = points(&gl, &belts::inner_belts(), &belt_layout)?;
+        let outer = points(&gl, &belts::outer_belts(), &belt_layout)?;
+        let oort = points(&gl, &belts::oort_cloud(), &belt_layout)?;
         let (hv, hi) = mesh::heliosphere(90.0, 0.9, 96, 48);
-        let termination_shock = indexed(&gl, &hv, &hi, &[(0, 3), (1, 3)]);
+        let termination_shock = indexed(&gl, &hv, &hi, &[(0, 3), (1, 3)])?;
         let (hv, hi) = mesh::heliosphere(121.0, 1.6, 96, 48);
-        let heliopause = indexed(&gl, &hv, &hi, &[(0, 3), (1, 3)]);
+        let heliopause = indexed(&gl, &hv, &hi, &[(0, 3), (1, 3)])?;
 
-        let markers_vao = gl.create_vertex_array().ok_or("vao")?;
+        let markers_vao = gl.create_vertex_array().ok_or(NO_GL)?;
         gl.bind_vertex_array(Some(&markers_vao));
-        let markers_buf = gl::array_buffer(&gl, &[0.0; 8], GL::DYNAMIC_DRAW);
+        let markers_buf = gl::array_buffer(&gl, &[0.0; 8], GL::DYNAMIC_DRAW).ok_or(NO_GL)?;
         for (loc, n, off) in [(0u32, 3, 0), (1, 4, 12), (2, 1, 28)] {
             gl.enable_vertex_attrib_array(loc);
             gl.vertex_attrib_pointer_with_i32(loc, n, GL::FLOAT, false, 32, off);
@@ -194,8 +198,8 @@ impl Renderer {
         } else {
             1.0
         };
-        let white = gl::solid_texture(&gl, [255, 255, 255, 255]);
-        let black = gl::solid_texture(&gl, [0, 0, 0, 255]);
+        let white = gl::solid_texture(&gl, [255, 255, 255, 255]).ok_or(NO_GL)?;
+        let black = gl::solid_texture(&gl, [0, 0, 0, 255]).ok_or(NO_GL)?;
         Ok(Renderer {
             planet,
             halo,
@@ -249,7 +253,9 @@ impl Renderer {
         let ready: Vec<_> = self.pending.borrow_mut().drain(..).collect();
         for (name, img) in ready {
             let wrap = if name.contains("ring") { GL::CLAMP_TO_EDGE } else { GL::REPEAT };
-            let tex = gl::image_texture(&self.gl, &img, wrap, self.anisotropy);
+            // A texture that cannot be made (the context is lost) is dropped;
+            // every texture is fetched again when the context comes back.
+            let Some(tex) = gl::image_texture(&self.gl, &img, wrap, self.anisotropy) else { continue };
             self.textures.insert(name, tex);
         }
     }
@@ -276,9 +282,11 @@ impl Renderer {
                     line.around = around;
                 }
                 _ => {
-                    let vao = gl.create_vertex_array().expect("vao");
+                    // Without a context nothing can be made; the line is
+                    // tried again at the next refresh.
+                    let Some(vao) = gl.create_vertex_array() else { continue };
                     gl.bind_vertex_array(Some(&vao));
-                    let buf = gl::array_buffer(gl, &flat, GL::DYNAMIC_DRAW);
+                    let Some(buf) = gl::array_buffer(gl, &flat, GL::DYNAMIC_DRAW) else { continue };
                     gl.enable_vertex_attrib_array(0);
                     gl.vertex_attrib_pointer_with_i32(0, 3, GL::FLOAT, false, 12, 0);
                     gl.bind_vertex_array(None);

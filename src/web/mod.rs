@@ -7,7 +7,7 @@ mod render;
 mod ui;
 
 use app::{Action, App, Input, Queue};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
@@ -61,7 +61,7 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
             return Err("WebGL2 is not available".into());
         }
     };
-    let renderer = render::Renderer::new(gl).map_err(|e| JsValue::from_str(&e))?;
+    let renderer = render::Renderer::new(gl.clone()).map_err(|e| JsValue::from_str(&e))?;
 
     let queue: Queue = Rc::new(RefCell::new(Default::default()));
     let canvas = ui.canvas.clone();
@@ -147,19 +147,62 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
 
     let base = js_sys::Reflect::get(&options, &"assets".into()).ok().and_then(|v| v.as_string()).unwrap_or_else(|| "textures/".to_string());
     let overrides = js_sys::Reflect::get(&options, &"textures".into()).ok().filter(|v| v.is_object());
-    app.load_textures(|name| {
+    // Kept, because the textures are fetched again after a lost context.
+    let url_for: Rc<dyn Fn(&str) -> String> = Rc::new(move |name| {
         overrides
             .as_ref()
             .and_then(|o| js_sys::Reflect::get(o, &name.into()).ok())
             .and_then(|v| v.as_string())
             .unwrap_or_else(|| format!("{base}{name}.webp"))
     });
+    app.load_textures(|name| url_for(name));
 
     let app = Rc::new(RefCell::new(app));
     let tick: Rc<RefCell<Option<FrameCallback>>> = Rc::new(RefCell::new(None));
+    // A lost WebGL context (a GPU reset, a phone evicting a background tab)
+    // stops the frame loop; every GL call would be ignored. Once the browser
+    // gives the context back the scene is rebuilt and the loop resumes.
+    let lost = Rc::new(Cell::new(false));
+    let stopped = Rc::new(Cell::new(false));
+    {
+        let (lost, app) = (lost.clone(), app.clone());
+        listen(&canvas, "webglcontextlost", false, move |e: Event| {
+            e.prevent_default(); // or the browser would never restore it
+            lost.set(true);
+            if let Ok(mut app) = app.try_borrow_mut() {
+                app.context_lost();
+            }
+        });
+    }
+    {
+        let (lost, stopped, app, tick, win, gl, url_for) =
+            (lost.clone(), stopped.clone(), app.clone(), tick.clone(), window.clone(), gl.clone(), url_for.clone());
+        listen(&canvas, "webglcontextrestored", true, move |_: Event| {
+            let Ok(mut app) = app.try_borrow_mut() else { return };
+            let now = win.performance().map_or(0.0, |p| p.now());
+            match render::Renderer::new(gl.clone()) {
+                Ok(renderer) => {
+                    app.context_restored(renderer, now);
+                    app.load_textures(|name| url_for(name));
+                    lost.set(false);
+                }
+                Err(_) => app.ui.toast("Graphics could not be restored. Reload the page to carry on.", now),
+            }
+            drop(app);
+            if !lost.get() && stopped.replace(false) {
+                if let Some(cb) = tick.borrow().as_ref() {
+                    win.request_animation_frame(cb.as_ref().unchecked_ref()).ok();
+                }
+            }
+        });
+    }
     let next = tick.clone();
     let win = window.clone();
     *tick.borrow_mut() = Some(Closure::new(move |t: f64| {
+        if lost.get() {
+            stopped.set(true);
+            return;
+        }
         let w = root.client_width().max(1) as f64;
         let h = root.client_height().max(1) as f64;
         let dpr = win.device_pixel_ratio().clamp(1.0, 2.0);
