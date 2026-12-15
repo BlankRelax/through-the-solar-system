@@ -1,7 +1,7 @@
 //! Where every body is, and which way it faces, at a given moment.
 
 use crate::astro::{self, Frame, Kepler};
-use crate::catalog::{Body, Motion, OrbitSpec, Spin, BODIES};
+use crate::catalog::{Body, Motion, OrbitSpec, Return, Spin, BODIES};
 use glam::DVec3;
 use std::f64::consts::TAU;
 
@@ -32,11 +32,41 @@ pub struct Sim {
     pub days: f64,
 }
 
-pub fn kepler_for(spec: &OrbitSpec) -> Kepler {
+/// The elements to use at `days`; only a comet's change with the date.
+pub fn kepler_for(spec: &OrbitSpec, days: f64) -> Kepler {
     match *spec {
         OrbitSpec::Jpl(at_j2000, per_century) => Kepler { at_j2000, per_century },
         OrbitSpec::Classical { a, e, i, node, peri, m, epoch } => Kepler::classical(a, e, i, node, peri, m, epoch),
+        OrbitSpec::Returns(returns) => comet_kepler(returns, days),
     }
+}
+
+/// Years over which one return's elements give way to the next, centred on
+/// the aphelion between them.
+const RETURN_BLEND_YEARS: f64 = 8.0;
+
+/// A comet between two returns: on each return's own ellipse from its
+/// perihelion out, and blended from one to the next around aphelion, so
+/// every perihelion falls on its recorded date and the comet never jumps.
+fn comet_kepler(returns: &[Return], days: f64) -> Kepler {
+    let next = returns.iter().position(|r| r.tp > days).unwrap_or(returns.len());
+    let (from, to) = (returns[next.saturating_sub(1)], returns[next.min(returns.len() - 1)]);
+    let mid = 0.5 * (from.tp + to.tp);
+    let w = crate::camera::smoothstep((days - mid) / (RETURN_BLEND_YEARS * astro::DAYS_PER_YEAR) + 0.5);
+    let lerp = |a: f64, b: f64| a + (b - a) * w;
+    // Mean anomaly on each ellipse, counted on from the earlier perihelion
+    // so the two agree to within a few degrees near aphelion.
+    let anomaly = |r: Return| 360.0 / r.a.powf(1.5) * (days - r.tp) / astro::DAYS_PER_YEAR;
+    let m = lerp(anomaly(from), if to.tp > from.tp { anomaly(to) + 360.0 } else { anomaly(to) });
+    Kepler::classical(
+        lerp(from.a, to.a),
+        lerp(from.e, to.e),
+        lerp(from.i, to.i),
+        lerp(from.node, to.node),
+        lerp(from.peri, to.peri),
+        m,
+        astro::year_from_days(days),
+    )
 }
 
 pub fn display_radius(b: &Body) -> f64 {
@@ -66,7 +96,7 @@ impl Sim {
         let kepler = BODIES
             .iter()
             .map(|b| match &b.motion {
-                Motion::Orbit(spec) => Some(kepler_for(spec)),
+                Motion::Orbit(spec) => Some(kepler_for(spec, days)),
                 _ => None,
             })
             .collect();
@@ -79,6 +109,11 @@ impl Sim {
     pub fn update(&mut self, days: f64) {
         let days = days.clamp(FIRST_DAY, LAST_DAY);
         self.days = days;
+        for (i, b) in BODIES.iter().enumerate() {
+            if let Motion::Orbit(spec @ OrbitSpec::Returns(_)) = &b.motion {
+                self.kepler[i] = Some(kepler_for(spec, days));
+            }
+        }
         for i in 0..BODIES.len() {
             self.states[i] = self.compute(i, days);
         }
@@ -226,6 +261,30 @@ mod tests {
         assert!((r("haumea") - 50.0).abs() < 1.5, "haumea {}", r("haumea"));
         let jupiter = r("jupiter");
         assert!((4.9..5.5).contains(&jupiter));
+    }
+
+    #[test]
+    fn halley_reaches_perihelion_on_the_recorded_dates() {
+        // 16 November 1835, 20 April 1910 and 9 February 1986 (JPL), as days
+        // since J2000; the game's closest approach should fall within days
+        // of each, and the comet should move smoothly through aphelion.
+        let halley = index_of("halley").unwrap();
+        let r = |days| Sim::new(days).states[halley].au.length();
+        for (name, recorded) in [("1835", -59_946.0), ("1910", -32_763.0), ("1986", -5_074.0)] {
+            let (mut best, mut at) = (f64::MAX, 0.0);
+            for k in -400..=400 {
+                let days = recorded + k as f64 * 0.5;
+                if r(days) < best {
+                    (best, at) = (r(days), days);
+                }
+            }
+            assert!((at - recorded).abs() < 10.0, "{name}: perihelion {} days off", at - recorded);
+            assert!(best < 0.6, "{name}: {best} AU");
+        }
+        let positions: Vec<DVec3> = (0..200).map(|k| Sim::new(astro::days_from_year(2018.0 + k as f64 * 0.05)).states[halley].au).collect();
+        for pair in positions.windows(2) {
+            assert!((pair[1] - pair[0]).length() < 0.02, "Halley jumps near aphelion: {pair:?}");
+        }
     }
 
     #[test]

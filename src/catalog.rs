@@ -119,6 +119,23 @@ pub enum OrbitSpec {
     /// Osculating elements at an epoch (decimal year), propagated as a fixed
     /// ellipse: a [AU], e, i, Ω, ω, M [deg].
     Classical { a: f64, e: f64, i: f64, node: f64, peri: f64, m: f64, epoch: f64 },
+    /// A comet whose orbit the planets keep changing: one set of elements
+    /// per return, in date order. Each serves from the aphelion before its
+    /// perihelion to the one after, blended into its neighbours around
+    /// aphelion, where the comet barely moves (see `sim::kepler_for`).
+    Returns(&'static [Return]),
+}
+
+/// One return of a comet: osculating elements at perihelion — a [AU], e,
+/// i, Ω, ω [deg] — and the time of perihelion, in days since J2000.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Return {
+    pub a: f64,
+    pub e: f64,
+    pub i: f64,
+    pub node: f64,
+    pub peri: f64,
+    pub tp: f64,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -1531,7 +1548,14 @@ pub static BODIES: &[Body] = &[
         parent: Some("sun"),
         tagline: "The famous comet that returns every 75–79 years, on a backwards orbit.",
         radius_km: 7.5,
-        motion: Motion::Orbit(OrbitSpec::Classical { a: 17.83, e: 0.967, i: 162.26, node: 58.42, peri: 111.33, m: 185.9, epoch: 2025.0 }),
+        // JPL Horizons' osculating elements at each perihelion (records
+        // 90000028–30; the 2061 set is the 1986 orbit carried forward).
+        motion: Motion::Orbit(OrbitSpec::Returns(&[
+            Return { a: 17.988_92, e: 0.967_393_1, i: 162.258_8, node: 57.518_49, peri: 110.704_29, tp: -59_946.060_4 }, // 1835 Nov 16.4
+            Return { a: 17.955_40, e: 0.967_296_3, i: 162.218_87, node: 58.562_34, peri: 111.736_58, tp: -32_763.321_5 }, // 1910 Apr 20.2
+            Return { a: 17.942_84, e: 0.967_279_2, i: 162.242_22, node: 58.859_94, peri: 111.865_55, tp: -5_074.041_0 }, // 1986 Feb 9.5
+            Return { a: 17.735_63, e: 0.966_576_8, i: 161.965_12, node: 59.392_32, peri: 112.052_10, tp: 22_489.220_1 }, // 2061 Jul 28.7
+        ])),
         spin: Spin::Simple { hours: 52.8 },
         look: Look {
             color: [0.22, 0.2, 0.19],

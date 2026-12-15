@@ -127,7 +127,8 @@ scripts/        build.mjs (the web build), check.mjs (the browser check)
 
 The simulation and catalogue are plain Rust with native unit tests (`cargo test`), which check,
 among other things, Earth's position on 1 January 2000, the times of new and full Moons at
-eclipses, and the current distances of Eris, Sedna, Makemake, Haumea and Halley's Comet.
+eclipses, the dates of Halley's Comet's 1835, 1910 and 1986 perihelia, and the current distances
+of Eris, Sedna, Makemake and Haumea.
 
 ### Adding or correcting an annotation
 
