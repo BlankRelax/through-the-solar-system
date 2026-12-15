@@ -143,8 +143,12 @@ impl Sim {
             Spin::Iau { ra, dec, w0, rate } => astro::iau_frame(ra, dec, w0, rate, days),
             Spin::Simple { hours } => astro::simple_frame(hours, days),
             Spin::Locked => {
-                let toward_parent = parent.map(|(_, ps, _)| ps.pos - pos).unwrap_or(DVec3::X);
-                Frame::from_pole_and_prime(orbit_normal, toward_parent)
+                let (toward_parent, parent_pole) = parent.map_or((DVec3::X, DVec3::Y), |(_, ps, _)| (ps.pos - pos, ps.frame.y));
+                // North is on the planet's north side (the IAU convention), so
+                // a moon on a backward orbit, like Triton, spins backward
+                // about it rather than having its poles swapped.
+                let pole = if orbit_normal.dot(parent_pole) < 0.0 { -orbit_normal } else { orbit_normal };
+                Frame::from_pole_and_prime(pole, toward_parent)
             }
             Spin::FaceSun => {
                 let to_sun = (-pos).normalize_or(DVec3::Y);
@@ -261,10 +265,25 @@ mod tests {
     #[test]
     fn locked_moons_face_their_planet() {
         let sim = Sim::new(1234.5);
-        let i = index_of("moon").unwrap();
-        let p = sim.parent[i].unwrap();
-        let to_earth = (sim.states[p].pos - sim.states[i].pos).normalize();
-        assert!(sim.states[i].frame.x.dot(to_earth) > 0.99);
+        for (i, b) in BODIES.iter().enumerate().filter(|(_, b)| matches!(b.spin, Spin::Locked)) {
+            let p = sim.parent[i].unwrap();
+            let to_planet = (sim.states[p].pos - sim.states[i].pos).normalize();
+            assert!(sim.states[i].frame.x.dot(to_planet) > 0.99, "{}", b.id);
+            assert!(sim.states[i].frame.y.dot(sim.states[p].frame.y) > 0.0, "{}'s north pole is on the south side", b.id);
+        }
+    }
+
+    #[test]
+    fn triton_spins_backward_about_a_north_pole_on_neptunes_side() {
+        // Triton orbits backward. By the IAU convention its north pole is on
+        // the same side as Neptune's and it spins backward about it, so its
+        // southern polar cap, which Voyager 2 saw, is drawn in the south.
+        let (n, t) = (index_of("neptune").unwrap(), index_of("triton").unwrap());
+        let (now, later) = (Sim::new(1234.5), Sim::new(1234.6));
+        let triton = now.states[t].frame;
+        assert!(triton.y.dot(now.states[n].frame.y) > 0.5);
+        let turn = triton.x.cross(later.states[t].frame.x).dot(triton.y);
+        assert!(turn < 0.0, "{turn}");
     }
 
     #[test]
