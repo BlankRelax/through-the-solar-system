@@ -11,11 +11,16 @@ uniform float u_intensity;
 out vec4 o_color;
 
 void main() {
+  // The view has no translation, so the unprojected point lies along the
+  // ray whatever its w: normalising it needs no division.
   vec4 w = u_invViewProj * vec4(v_ndc, 1.0, 1.0);
-  vec3 g = u_toGalactic * normalize(w.xyz / w.w);
+  vec3 g = u_toGalactic * normalize(w.xyz);
   float l = atan(g.y, g.x);
   float b = asin(clamp(g.z, -1.0, 1.0));
-  vec2 uv = vec2(0.5 - l / 6.2831853, 0.5 - b / 3.14159265);
+  // The map is laid out for viewing from inside, galactic centre in the
+  // middle and south at the top (the Magellanic Clouds are in its upper
+  // half), so longitude runs leftward and latitude downward.
+  vec2 uv = vec2(0.5 - l / 6.2831853, 0.5 + b / 3.14159265);
   vec3 c = textureLod(u_tex, uv, 0.0).rgb;
   o_color = vec4(c * u_intensity, 1.0);
 }

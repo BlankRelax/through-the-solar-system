@@ -298,6 +298,11 @@ impl Renderer {
         let proj = cam.projection(s.width / s.height, NEAR, FAR);
         let view = cam.view_rotation();
         let vp = proj * view;
+        // The sky's view rays come from inverting a projection with an
+        // ordinary depth range: with the scene's own near and far planes the
+        // f32 inverse degenerates (its last row rounds to exactly zero) and
+        // the Milky Way is lost. The rays do not depend on the depth range.
+        let sky_vp = cam.projection(s.width / s.height, 0.1, 10.0) * view;
         let logf = 1.0 / (FAR + 1.0).log2();
         let rel = |p: DVec3| (p - cam.pos).as_vec3();
         let px_per_unit = cam.pixels_per_unit(1.0, s.height); // CSS px at distance 1
@@ -312,9 +317,11 @@ impl Renderer {
         if let Some(t) = self.textures.get("stars_milky_way") {
             let to_gal = |v: DVec3| astro::equatorial_to_galactic(astro::ecliptic_to_equatorial(astro::render_to_ecl(v))).as_vec3();
             self.sky.bind(gl);
-            self.sky.m4(gl, "u_invViewProj", vp.inverse());
+            self.sky.m4(gl, "u_invViewProj", sky_vp.inverse());
             self.sky.m3(gl, "u_toGalactic", Mat3::from_cols(to_gal(DVec3::X), to_gal(DVec3::Y), to_gal(DVec3::Z)));
-            self.sky.f1(gl, "u_intensity", 0.3);
+            // The map is very dark (the band itself is a few percent grey),
+            // so it is brightened to read as a backdrop behind the stars.
+            self.sky.f1(gl, "u_intensity", 2.5);
             gl.active_texture(GL::TEXTURE0);
             gl.bind_texture(GL::TEXTURE_2D, Some(t));
             self.sky.i1(gl, "u_tex", 0);
