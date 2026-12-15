@@ -16,9 +16,10 @@ Written in Rust, compiled to WebAssembly, drawn with WebGL2.
 
 ## What is in it
 
-- **44 objects**: the Sun; the eight planets; the Moon, Phobos, Deimos, the four Galilean moons,
+- **47 objects**: the Sun; the eight planets; the Moon, Phobos, Deimos, the four Galilean moons,
   Mimas, Enceladus, Titan, Iapetus, Miranda, Triton and Charon; Ceres, Vesta, Pluto, Haumea, Makemake, Eris,
   Gonggong, Orcus, Arrokoth, Quaoar and Sedna; Halley's Comet and the interstellar comet 3I/ATLAS;
+  Parker Solar Probe, the James Webb Space Telescope at the Sun–Earth L2 point, the Tesla Roadster,
   Voyager 1, Voyager 2 and New Horizons; the asteroid belt, the Kuiper belt, the heliosphere and the
   Oort cloud; and the hypothetical Planet Nine.
 - **Real positions.** Planets are placed for the current date (or any date from 1800 to 2050, by
