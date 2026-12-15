@@ -347,8 +347,6 @@ impl Renderer {
         pr.bind(gl);
         pr.m4(gl, "u_viewProj", vp);
         pr.f1(gl, "u_logF", logf);
-        pr.v3(gl, "u_sun", sun_rel);
-        pr.f1(gl, "u_sunRadius", astro::SUN_DISPLAY_RADIUS as f32);
         for (unit, name) in ["u_tex0", "u_tex1", "u_tex2", "u_ringTex"].into_iter().enumerate() {
             pr.i1(gl, name, unit as i32);
         }
@@ -470,7 +468,6 @@ impl Renderer {
         self.halo.bind(gl);
         self.halo.m4(gl, "u_viewProj", vp);
         self.halo.f1(gl, "u_logF", logf);
-        self.halo.v3(gl, "u_sun", sun_rel);
         self.halo.f1(gl, "u_bumpy", 0.0);
         self.halo.v3(gl, "u_offset", Vec3::ZERO);
         gl.bind_vertex_array(Some(&self.sphere_lo.vao));
@@ -487,6 +484,7 @@ impl Renderer {
             let thick = st.radius * (0.04 + 0.08 * (atmo[3] as f64).min(1.2));
             let shell = (st.radius + thick) as f32;
             self.halo.v3(gl, "u_center", rel(st.pos));
+            self.halo.v3(gl, "u_sun", rel(sun_for(s.sim, i)));
             self.halo.m3(gl, "u_basis", basis(st));
             self.halo.v3(gl, "u_scale", Vec3::splat(shell));
             self.halo.f1(gl, "u_radius", st.radius as f32);
@@ -661,12 +659,18 @@ impl Renderer {
         pr.f1(gl, "u_time", time);
         pr.v3(gl, "u_center", center);
         pr.m3(gl, "u_basis", basis(st));
+        pr.v3(gl, "u_sun", rel(sun_for(s.sim, i)));
+        // The Sun's true angular radius from the body sets the penumbra's width.
+        pr.f1(gl, "u_sunAngular", (astro::SUN_RADIUS_AU / st.au.length().max(astro::SUN_RADIUS_AU)) as f32);
+        pr.f1(gl, "u_sunlight", st.sunlight as f32);
 
-        // Shadow casters: a planet's largest moons; a moon's planet.
+        // Shadow casters tested per fragment: a planet's largest moons. A
+        // moon's own planet is not among them: at the drawn scale it would
+        // eclipse the moon at every full moon, so that shadow comes from the
+        // true geometry instead (`State::sunlight`).
         let mut occ = [0f32; 16];
         let mut n = 0;
-        let casters: &[usize] =
-            if matches!(b.motion, Motion::Moon { .. } | Motion::Lunar) { s.sim.parent[i].as_slice() } else { &self.children[i] };
+        let casters: &[usize] = if matches!(b.motion, Motion::Moon { .. } | Motion::Lunar) { &[] } else { &self.children[i] };
         for &c in casters.iter().take(4) {
             let cs = &s.sim.states[c];
             let r = rel(cs.pos);
@@ -705,4 +709,16 @@ impl Renderer {
 
 fn basis(st: &crate::sim::State) -> Mat3 {
     Mat3::from_cols(st.frame.x.as_vec3(), st.frame.y.as_vec3(), st.frame.z.as_vec3())
+}
+
+/// Where the Sun is, in display units, for lighting body `i`. A moon is
+/// drawn far closer to its planet than it really is, so from where it is
+/// drawn the Sun would lie several degrees from its true direction, and the
+/// moon's phase with it; it is lit as its planet is, from the Sun moved by
+/// the moon's offset from the planet.
+fn sun_for(sim: &Sim, i: usize) -> DVec3 {
+    match sim.parent[i] {
+        Some(p) if matches!(BODIES[i].motion, Motion::Moon { .. } | Motion::Lunar) => sim.states[i].pos - sim.states[p].pos,
+        _ => DVec3::ZERO,
+    }
 }

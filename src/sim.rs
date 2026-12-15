@@ -21,6 +21,9 @@ pub struct State {
     pub radius: f64,
     /// Normal of the orbit plane, for moons (render frame).
     pub orbit_normal: DVec3,
+    /// How much of the Sun a moon sees past its planet, from the true
+    /// geometry: 1 in full sunlight, 0 in the umbra. 1 for everything else.
+    pub sunlight: f64,
     /// False before a spacecraft's launch.
     pub exists: bool,
 }
@@ -100,7 +103,15 @@ impl Sim {
                 _ => None,
             })
             .collect();
-        let blank = State { pos: DVec3::ZERO, au: DVec3::ZERO, frame: Frame::IDENTITY, radius: 0.0, orbit_normal: DVec3::Y, exists: true };
+        let blank = State {
+            pos: DVec3::ZERO,
+            au: DVec3::ZERO,
+            frame: Frame::IDENTITY,
+            radius: 0.0,
+            orbit_normal: DVec3::Y,
+            sunlight: 1.0,
+            exists: true,
+        };
         let mut sim = Sim { parent, kepler, states: vec![blank; BODIES.len()], days };
         sim.update(days);
         sim
@@ -174,6 +185,13 @@ impl Sim {
             }
         };
 
+        // A moon's planet is drawn far too close and too large to shadow it
+        // properly, so its eclipses come from the real positions and sizes.
+        let sunlight = match (b.motion, parent) {
+            (Motion::Moon { .. } | Motion::Lunar, Some((_, ps, pb))) => astro::sunlight(au, ps.au, pb.radius_km / astro::AU_KM),
+            _ => 1.0,
+        };
+
         let frame = match b.spin {
             Spin::Iau { ra, dec, w0, rate } => astro::iau_frame(ra, dec, w0, rate, days),
             Spin::Simple { hours } => astro::simple_frame(hours, days),
@@ -201,7 +219,7 @@ impl Sim {
             Spin::None => Frame::IDENTITY,
         };
 
-        State { pos, au, frame, radius, orbit_normal, exists }
+        State { pos, au, frame, radius, orbit_normal, sunlight, exists }
     }
 
     /// Where the camera should end up to look at body `i`: an offset from
@@ -368,6 +386,18 @@ mod tests {
             assert!(flat(pole).dot(flat(normal)) < 0.0, "{days}: pole on the orbit normal's side");
             assert!((pole.dot(normal).acos().to_degrees() - 6.685).abs() < 0.01);
         }
+    }
+
+    #[test]
+    fn the_moon_is_eclipsed_only_at_a_node() {
+        // Full moons of 2025: 13 January 22:27 UTC, with the Moon 5° from the
+        // ecliptic and no eclipse; 14 March 06:59 UTC, greatest eclipse of a
+        // total one (NASA). Jupiter's shadow falls on Io once an orbit.
+        let lit = |id, ms| Sim::new(astro::days_from_unix_ms(ms)).states[index_of(id).unwrap()].sunlight;
+        assert!(lit("moon", 1_736_807_220_000.0) > 0.999, "{}", lit("moon", 1_736_807_220_000.0));
+        assert!(lit("moon", 1_741_935_540_000.0) < 0.1, "{}", lit("moon", 1_741_935_540_000.0));
+        let io: Vec<f64> = (0..200).map(|k| Sim::new(9_000.0 + k as f64 * 0.01).states[index_of("io").unwrap()].sunlight).collect();
+        assert!(io.iter().any(|&l| l < 1e-6) && io.iter().filter(|&&l| l > 0.999).count() > 150, "{io:?}");
     }
 
     #[test]

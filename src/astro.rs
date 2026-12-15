@@ -287,6 +287,41 @@ pub fn moon_from_earth(days: f64) -> (DVec3, f64) {
     (ecliptic_dir(lon, lat), EARTH_EQUATORIAL_RADIUS_KM / parallax.to_radians().sin())
 }
 
+// --- eclipses -------------------------------------------------------------------
+
+/// The Sun's mean radius, 695,700 km, in AU.
+pub const SUN_RADIUS_AU: f64 = 695_700.0 / AU_KM;
+
+/// How much of the Sun a body at `body_au` sees past a sphere of
+/// `radius_au` centred at `caster_au` (heliocentric, AU): 1 in full
+/// sunlight, 0 in the umbra, in between in the penumbra. The two discs are
+/// taken as flat, which is fine for the few degrees they subtend.
+pub fn sunlight(body_au: DVec3, caster_au: DVec3, radius_au: f64) -> f64 {
+    let to_sun = -body_au;
+    let to_caster = caster_au - body_au;
+    let (d_sun, d_caster) = (to_sun.length(), to_caster.length());
+    if d_caster < 1e-12 || d_caster >= d_sun {
+        return 1.0;
+    }
+    let sun = (SUN_RADIUS_AU / d_sun).min(1.0).asin();
+    let caster = (radius_au / d_caster).min(1.0).asin();
+    1.0 - disc_overlap(sun, caster, to_sun.angle_between(to_caster)) / (PI * sun * sun)
+}
+
+/// The area two discs of radii `r1` and `r2`, centres `d` apart, share.
+fn disc_overlap(r1: f64, r2: f64, d: f64) -> f64 {
+    if d >= r1 + r2 {
+        return 0.0;
+    }
+    if d <= (r1 - r2).abs() {
+        return PI * r1.min(r2) * r1.min(r2);
+    }
+    let a1 = ((d * d + r1 * r1 - r2 * r2) / (2.0 * d * r1)).clamp(-1.0, 1.0).acos();
+    let a2 = ((d * d + r2 * r2 - r1 * r1) / (2.0 * d * r2)).clamp(-1.0, 1.0).acos();
+    let kite = ((-d + r1 + r2) * (d + r1 - r2) * (d - r1 + r2) * (d + r1 + r2)).max(0.0).sqrt();
+    r1 * r1 * a1 + r2 * r2 * a2 - 0.5 * kite
+}
+
 // --- rotation -------------------------------------------------------------------
 
 /// A body-fixed frame in render coordinates: `x` points at the prime meridian
@@ -401,6 +436,20 @@ mod tests {
                 assert_eq!(f64::from(hh * 60 + mm), minute, "{year} {days}");
             }
         }
+    }
+
+    #[test]
+    fn sunlight_has_an_umbra_and_a_penumbra() {
+        // Earth's shadow at the Moon's distance: the umbra reaches out to
+        // about 4,600 km from its axis, the penumbra to about 8,200 km.
+        let earth = DVec3::new(1.0, 0.0, 0.0);
+        let behind = |side_km: f64| sunlight(earth + DVec3::new(384_400.0, side_km, 0.0) / AU_KM, earth, EARTH_RADIUS_KM / AU_KM);
+        assert!(behind(0.0) < 1e-9 && behind(4_000.0) < 1e-9);
+        let half = behind(6_400.0);
+        assert!(half > 0.3 && half < 0.7, "{half}");
+        assert!(behind(9_000.0) > 1.0 - 1e-9);
+        // In front of Earth (a new moon) nothing is in the way.
+        assert!(sunlight(earth - DVec3::new(384_400.0, 0.0, 0.0) / AU_KM, earth, EARTH_RADIUS_KM / AU_KM) > 1.0 - 1e-9);
     }
 
     #[test]

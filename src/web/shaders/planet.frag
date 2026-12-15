@@ -19,8 +19,9 @@ uniform sampler2D u_tex2;  // clouds
 uniform vec3 u_color;
 uniform vec3 u_color2;
 uniform float u_craters;
-uniform vec3 u_sun;        // Sun centre relative to the camera
-uniform float u_sunRadius;
+uniform vec3 u_sun;        // Sun centre relative to the camera (moved for moons, see render.rs)
+uniform float u_sunAngular; // the Sun's angular radius from this body, radians
+uniform float u_sunlight;  // how much of the Sun a moon sees past its planet, 0–1
 uniform vec4 u_occ[4];     // shadow casters: centre (camera-relative), radius
 uniform int u_occN;
 uniform vec3 u_center;
@@ -137,7 +138,7 @@ float occlusion(vec3 p, vec3 L, float dSun, vec4 occ) {
   float t = dot(oc, L);
   if (t <= 0.0 || t > dSun) return 1.0;
   float d = length(oc - L * t);
-  float pen = u_sunRadius * t / dSun;
+  float pen = u_sunAngular * t;
   return smoothstep(occ.w - pen, occ.w + pen, d);
 }
 
@@ -188,7 +189,7 @@ void main() {
     N = normalize(N + u_basis * (bumped - p));
   }
 
-  float shadow = 1.0;
+  float shadow = u_sunlight;
   for (int k = 0; k < 4; k++) {
     if (k >= u_occN) break;
     shadow *= occlusion(v_world, L, dSun, u_occ[k]);
