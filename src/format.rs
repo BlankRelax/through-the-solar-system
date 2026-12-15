@@ -21,29 +21,38 @@ pub fn fmt_num(x: f64, decimals: usize) -> String {
 
 pub fn fmt_au(au: f64) -> String {
     if au < 0.01 {
-        format!("{} km", fmt_num(au * astro::AU_KM, 0))
-    } else if au < 10.0 {
-        format!("{} AU", fmt_num(au, 2))
-    } else if au < 100.0 {
-        format!("{} AU", fmt_num(au, 1))
-    } else {
-        format!("{} AU", fmt_num(au, 0))
+        return format!("{} km", fmt_num(au * astro::AU_KM, 0));
     }
+    // Two decimals below 10 AU, one below 100, none beyond, judged on the
+    // rounded value so 9.997 AU reads "10.0 AU" rather than "10.00 AU".
+    let decimals = if (au * 100.0).round() < 1_000.0 {
+        2
+    } else if (au * 10.0).round() < 1_000.0 {
+        1
+    } else {
+        0
+    };
+    format!("{} AU", fmt_num(au, decimals))
 }
 
 /// A light-travel time, in the largest sensible units.
 pub fn fmt_duration(seconds: f64) -> String {
     let s = seconds.max(0.0);
-    if s < 60.0 {
-        format!("{s:.1} s")
-    } else if s < 3_600.0 {
-        format!("{} min {} s", (s / 60.0) as u64, (s % 60.0) as u64)
-    } else if s < 86_400.0 * 2.0 {
-        format!("{} h {} min", (s / 3_600.0) as u64, ((s % 3_600.0) / 60.0) as u64)
-    } else if s < 86_400.0 * 365.25 {
-        format!("{} days", fmt_num(s / 86_400.0, 0))
+    if (s * 10.0).round() < 600.0 {
+        return format!("{s:.1} s");
+    }
+    // Whole seconds from here on, rounded before the unit is chosen, so
+    // 59.96 s reads "1 min 0 s" rather than "60.0 s".
+    let r = s.round();
+    if r < 3_600.0 {
+        format!("{} min {} s", (r / 60.0) as u64, (r % 60.0) as u64)
+    } else if r < 86_400.0 * 2.0 {
+        let m = (r / 60.0).round();
+        format!("{} h {} min", (m / 60.0) as u64, (m % 60.0) as u64)
+    } else if r < 86_400.0 * 365.25 {
+        format!("{} days", fmt_num(r / 86_400.0, 0))
     } else {
-        format!("{} years", fmt_num(s / (86_400.0 * 365.25), 1))
+        format!("{} years", fmt_num(r / (86_400.0 * 365.25), 1))
     }
 }
 
@@ -59,5 +68,12 @@ mod tests {
         assert_eq!(fmt_duration(86_000.0), "23 h 53 min");
         assert_eq!(fmt_au(5.2034), "5.20 AU");
         assert_eq!(fmt_au(170.6), "171 AU");
+        // Values that round up into the next band take that band's precision.
+        assert_eq!(fmt_au(9.994), "9.99 AU");
+        assert_eq!(fmt_au(9.997), "10.0 AU");
+        assert_eq!(fmt_au(99.97), "100 AU");
+        assert_eq!(fmt_duration(59.94), "59.9 s");
+        assert_eq!(fmt_duration(59.96), "1 min 0 s");
+        assert_eq!(fmt_duration(3_599.7), "1 h 0 min");
     }
 }

@@ -8,7 +8,7 @@ use std::f64::consts::TAU;
 /// Dates outside this range are clamped: the planetary elements are fitted
 /// to 1800–2050, and the spacecraft paths are rough even inside it.
 pub const FIRST_DAY: f64 = -73_048.5; // 1800 Jan 1
-pub const LAST_DAY: f64 = 18_627.5; // 2050 Dec 31
+pub const LAST_DAY: f64 = 18_627.5 - 1.0 / 1_440.0; // 2050 Dec 31, 23:59 UTC
 
 #[derive(Clone, Copy, Debug)]
 pub struct State {
@@ -147,7 +147,16 @@ impl Sim {
                 // North is on the planet's north side (the IAU convention), so
                 // a moon on a backward orbit, like Triton, spins backward
                 // about it rather than having its poles swapped.
-                let pole = if orbit_normal.dot(parent_pole) < 0.0 { -orbit_normal } else { orbit_normal };
+                let mut pole = if orbit_normal.dot(parent_pole) < 0.0 { -orbit_normal } else { orbit_normal };
+                if matches!(b.motion, Motion::Lunar) {
+                    // Cassini's laws: the Moon's axis is tilted 6.68° to its
+                    // orbit, on the far side of ecliptic north from the
+                    // orbit's pole, so it stands 1.54° from ecliptic north.
+                    let k = DVec3::Y;
+                    let tilt = (orbit_normal - k * orbit_normal.dot(k)).normalize();
+                    let (s, c) = 1.54_f64.to_radians().sin_cos();
+                    pole = k * c - tilt * s;
+                }
                 Frame::from_pole_and_prime(pole, toward_parent)
             }
             Spin::FaceSun => {
@@ -277,6 +286,28 @@ mod tests {
             // An eclipse needs the Moon near a node of its orbit, on the ecliptic.
             let lat = (moon.z / moon.length()).asin().to_degrees();
             assert!(lat.abs() < 0.7, "{ms}: latitude {lat}°");
+        }
+    }
+
+    #[test]
+    fn the_range_runs_from_1800_to_the_end_of_2050() {
+        assert_eq!(astro::civil_from_days(FIRST_DAY), (1800, 1, 1, 0, 0));
+        assert_eq!(astro::civil_from_days(LAST_DAY), (2050, 12, 31, 23, 59));
+    }
+
+    #[test]
+    fn the_moons_axis_follows_cassinis_laws() {
+        // 1.54° from ecliptic north, on the opposite side from the orbit's
+        // pole (which is 5.145° from it), whatever the node's position.
+        let moon = index_of("moon").unwrap();
+        for days in [0.0, 1234.5, 3400.0, -40_000.0] {
+            let st = Sim::new(days).states[moon];
+            let (pole, normal) = (st.frame.y, st.orbit_normal);
+            let from_north = pole.dot(DVec3::Y).acos().to_degrees();
+            assert!((from_north - 1.54).abs() < 0.01, "{days}: {from_north}°");
+            let flat = |v: DVec3| DVec3::new(v.x, 0.0, v.z);
+            assert!(flat(pole).dot(flat(normal)) < 0.0, "{days}: pole on the orbit normal's side");
+            assert!((pole.dot(normal).acos().to_degrees() - 6.685).abs() < 0.01);
         }
     }
 

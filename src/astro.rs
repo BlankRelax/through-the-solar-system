@@ -47,7 +47,9 @@ pub fn year_from_days(days: f64) -> f64 {
 
 /// Calendar date and time (UTC, proleptic Gregorian) for days since J2000.
 pub fn civil_from_days(days: f64) -> (i64, u32, u32, u32, u32) {
-    let ms = unix_ms_from_days(days);
+    // Rounded to the millisecond: the trip through days loses a few hundredths
+    // of one, which would put an exact minute into the minute before.
+    let ms = unix_ms_from_days(days).round();
     let total_minutes = (ms / 60_000.0).floor() as i64;
     let day = total_minutes.div_euclid(1440);
     let minute_of_day = total_minutes.rem_euclid(1440);
@@ -389,6 +391,16 @@ mod tests {
         assert_eq!(civil_from_days(0.0), (2000, 1, 1, 12, 0));
         let ms = 1_761_350_400_000.0; // 2025-10-25T00:00:00Z
         assert_eq!(civil_from_days(days_from_unix_ms(ms)), (2025, 10, 25, 0, 0));
+        // Exact minutes stay in their minute whatever the rounding on the way
+        // (integer days fall at noon, so midnight is half a day on).
+        for year in 1800..=2050 {
+            let day = days_from_year(year as f64 + 0.37).floor() + 0.5;
+            for minute in [0.0, 433.0, 720.0, 1110.0, 1439.0] {
+                let days = day + minute / 1440.0;
+                let (_, _, _, hh, mm) = civil_from_days(days_from_unix_ms(unix_ms_from_days(days)));
+                assert_eq!(f64::from(hh * 60 + mm), minute, "{year} {days}");
+            }
+        }
     }
 
     #[test]
