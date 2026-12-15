@@ -1,7 +1,7 @@
 //! Where every body is, and which way it faces, at a given moment.
 
 use crate::astro::{self, Frame, Kepler};
-use crate::catalog::{Body, Motion, OrbitSpec, Return, Spin, BODIES};
+use crate::catalog::{Body, Kind, Motion, OrbitSpec, Return, Spin, BODIES};
 use glam::DVec3;
 use std::f64::consts::TAU;
 
@@ -77,7 +77,7 @@ pub fn display_radius(b: &Body) -> f64 {
         Motion::Sun => astro::SUN_DISPLAY_RADIUS,
         Motion::Region { .. } => 0.0,
         // Spacecraft are a few metres across; drawn as tiny models.
-        Motion::Probe { .. } => 0.035,
+        _ if b.kind == Kind::Spacecraft => 0.035,
         _ => astro::display_radius(b.radius_km),
     }
 }
@@ -99,7 +99,7 @@ impl Sim {
         let kepler = BODIES
             .iter()
             .map(|b| match &b.motion {
-                Motion::Orbit(spec) => Some(kepler_for(spec, days)),
+                Motion::Orbit(spec) | Motion::Craft { orbit: spec, .. } => Some(kepler_for(spec, days)),
                 _ => None,
             })
             .collect();
@@ -142,6 +142,20 @@ impl Sim {
             Motion::Orbit(_) => {
                 let au = self.kepler[i].unwrap().position(days);
                 (astro::to_display(au), au)
+            }
+            Motion::Craft { launched, .. } => {
+                exists = astro::year_from_days(days) >= launched;
+                let au = self.kepler[i].unwrap().position(days);
+                (astro::to_display(au), au)
+            }
+            Motion::Lagrange { au: beyond, launched } => {
+                let (_, ps, pb) = parent.unwrap();
+                exists = astro::year_from_days(days) >= launched;
+                // Straight on from the Sun through the parent.
+                let out_ecl = ps.au.normalize_or(DVec3::X);
+                let out = astro::ecl_to_render(out_ecl);
+                let d = astro::moon_display_distance(ps.radius, beyond * astro::AU_KM, pb.radius_km);
+                (ps.pos + out * d, ps.au + out_ecl * beyond)
             }
             Motion::Fixed { lon, lat, au } => {
                 let au = astro::ecliptic_dir(lon, lat) * au;
@@ -250,7 +264,7 @@ impl Sim {
         let r = self.states[i].radius;
         match (b.motion, b.look.rings) {
             (Motion::Sun, _) => r * 5.0,
-            (Motion::Probe { .. }, _) => r * 9.0,
+            _ if b.kind == Kind::Spacecraft => r * 9.0,
             // Far enough back to take in the rings, however wide they reach
             // (Quaoar's lie at 7.5 radii; the planets' views are unchanged).
             (_, Some(rings)) => r * 5.5_f64.max(2.15 * f64::from(rings.outer)),
@@ -350,6 +364,68 @@ mod tests {
 
     fn sim_kepler(i: usize) -> Kepler {
         Sim::new(0.0).kepler[i].unwrap()
+    }
+
+    #[test]
+    fn parker_skims_the_sun_on_its_recorded_dates() {
+        // JPL Horizons: (0.1243, -0.3070, -0.0114) AU on 1 January 2025;
+        // perihelion at 0.0459 AU on JD 2460668.99 (24 December 2024, the
+        // record pass) and, eight orbits on, about JD 2461376.5 (1-2 December
+        // 2026, the 30th). Launched in August 2018.
+        let parker = index_of("parker").unwrap();
+        let at = |jd: f64| Sim::new(jd - 2_451_545.0).states[parker];
+        let jan = at(2_460_676.5).au;
+        assert!((jan - DVec3::new(0.124_25, -0.306_97, -0.011_38)).length() < 0.002, "{jan}");
+        for (name, recorded) in [("2024", 2_460_668.99), ("2026", 2_461_376.5)] {
+            let (mut best, mut at_jd) = (f64::MAX, 0.0);
+            for k in -100..=100 {
+                let jd = recorded + k as f64 * 0.02;
+                if at(jd).au.length() < best {
+                    (best, at_jd) = (at(jd).au.length(), jd);
+                }
+            }
+            assert!((at_jd - recorded).abs() < 0.3 && (best - 0.045_9).abs() < 0.000_5, "{name}: perihelion {at_jd} at {best} AU");
+        }
+        // 1 July and 9 October 2018.
+        assert!(!at(2_458_300.5).exists && at(2_458_400.5).exists);
+    }
+
+    #[test]
+    fn the_roadster_is_where_jpl_puts_it() {
+        // JPL Horizons: (1.2888, -1.0479, 0.0022) AU on 1 January 2025, and
+        // 0.0495 AU from Mars on 7 October 2020. Launched in February 2018.
+        let (car, mars) = (index_of("tesla-roadster").unwrap(), index_of("mars").unwrap());
+        let at = |jd: f64| Sim::new(jd - 2_451_545.0);
+        let jan = at(2_460_676.5).states[car].au;
+        assert!((jan - DVec3::new(1.288_76, -1.047_95, 0.002_18)).length() < 0.002, "{jan}");
+        let (mut best, mut at_jd) = (f64::MAX, 0.0);
+        for k in -100..=100 {
+            let jd = 2_459_130.0 + k as f64 * 0.1;
+            let sim = at(jd);
+            let d = (sim.states[car].au - sim.states[mars].au).length();
+            if d < best {
+                (best, at_jd) = (d, jd);
+            }
+        }
+        assert!((at_jd - 2_459_130.0).abs() < 1.5 && (best - 0.049_5).abs() < 0.01, "Mars: {at_jd} at {best} AU");
+        // 1 January and 3 March 2018.
+        assert!(!at(2_458_119.5).states[car].exists && at(2_458_180.5).states[car].exists);
+    }
+
+    #[test]
+    fn webb_sits_beyond_earth_from_the_sun() {
+        // 1.5 million km (0.01 AU) straight on from the Sun through Earth,
+        // from its launch at the end of 2021, never in Earth's shadow.
+        let (webb, earth) = (index_of("jwst").unwrap(), index_of("earth").unwrap());
+        let at = |jd: f64| Sim::new(jd - 2_451_545.0);
+        for jd in [2_460_676.5, 2_460_857.5, 2_461_389.5] {
+            let sim = at(jd);
+            let (e, w) = (sim.states[earth].au, sim.states[webb].au);
+            assert!(((w - e).length() - 0.010_04).abs() < 1e-9 && (w - e).angle_between(e) < 1e-6, "{jd}: {w} {e}");
+            assert!(w.length() > e.length() && sim.states[webb].sunlight == 1.0);
+        }
+        // 13 October 2021 and 21 January 2022.
+        assert!(!at(2_459_500.5).states[webb].exists && at(2_459_600.5).states[webb].exists);
     }
 
     #[test]

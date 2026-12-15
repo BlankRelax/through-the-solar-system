@@ -51,7 +51,7 @@ const ORBIT_REFRESH_DAYS: f64 = 120.0;
 fn orbit_is_fixed(i: usize) -> bool {
     let b = &BODIES[i];
     match b.motion {
-        Motion::Orbit(OrbitSpec::Classical { .. }) => true,
+        Motion::Orbit(OrbitSpec::Classical { .. }) | Motion::Craft { orbit: OrbitSpec::Classical { .. }, .. } => true,
         Motion::Moon { .. } => {
             b.parent.and_then(crate::catalog::index_of).is_some_and(|p| !matches!(BODIES[p].spin, Spin::Locked | Spin::FaceSun))
         }
@@ -66,7 +66,7 @@ fn orbit_is_fixed(i: usize) -> bool {
 fn orbit_points(sim: &Sim, i: usize) -> Option<(Vec<DVec3>, usize, bool)> {
     let b = &BODIES[i];
     match b.motion {
-        Motion::Orbit(_) => {
+        Motion::Orbit(_) | Motion::Craft { .. } => {
             let n = if b.kind == Kind::Planet { 512 } else { 1024 };
             let kepler = sim.kepler[i]?;
             let path = if kepler.is_bound() { kepler.path(sim.days, n) } else { kepler.arc(sim::FIRST_DAY, sim::LAST_DAY, n) };
@@ -473,6 +473,10 @@ impl Renderer {
             self.line.f1(gl, "u_logF", logf);
             for (i, line) in self.orbits.iter().enumerate() {
                 let Some(line) = line else { continue };
+                // A spacecraft's orbit is nothing before its launch.
+                if !s.sim.states[i].exists {
+                    continue;
+                }
                 let b = &BODIES[i];
                 let around = s.sim.states[line.around].pos;
                 let mut color = match b.kind {

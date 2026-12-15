@@ -169,6 +169,19 @@ pub enum Motion {
         au_per_year: f64,
         launched: f64,
     },
+    /// A spacecraft on an orbit about the Sun, from its launch (decimal
+    /// year) on.
+    Craft {
+        orbit: OrbitSpec,
+        launched: f64,
+    },
+    /// A spacecraft at the second Lagrange point of its parent's orbit: on
+    /// the line from the Sun through the parent, `au` beyond it, from its
+    /// launch on. Drawn, like a moon, farther from its parent than it is.
+    Lagrange {
+        au: f64,
+        launched: f64,
+    },
     /// A fixed point (ecliptic longitude/latitude, distance in AU).
     Fixed {
         lon: f64,
@@ -328,6 +341,57 @@ impl Look {
         dot: [0.55, 0.85, 1.0],
         ..Look::ROCK
     };
+    /// Parker Solar Probe: the heat shield held toward the Sun (+y), the
+    /// bus and its radiators behind it, and two small solar arrays.
+    const PARKER: Look = Look {
+        color: [0.92, 0.91, 0.88],
+        color2: [0.7, 0.6, 0.35],
+        feature: feature::SPACECRAFT,
+        craters: 0.0,
+        lobes: &[
+            Lobe { offset: [0.0, 0.42, 0.0], scale: [0.66, 0.045, 0.66] },
+            Lobe { offset: [0.0, 0.3, 0.0], scale: [0.2, 0.08, 0.2] },
+            Lobe { offset: [0.0, 0.02, 0.0], scale: [0.3, 0.32, 0.3] },
+            Lobe { offset: [0.72, -0.02, 0.0], scale: [0.34, 0.02, 0.16] },
+            Lobe { offset: [-0.72, -0.02, 0.0], scale: [0.34, 0.02, 0.16] },
+        ],
+        dot: [0.55, 0.85, 1.0],
+        ..Look::ROCK
+    };
+    /// Webb: the kite-shaped sunshield held toward the Sun (+y), the bus,
+    /// solar array and antenna on its warm side, and the mirror and its
+    /// secondary on the cold side.
+    const WEBB: Look = Look {
+        color: [0.88, 0.86, 0.8],
+        color2: [0.95, 0.75, 0.3],
+        feature: feature::SPACECRAFT,
+        craters: 0.0,
+        lobes: &[
+            Lobe { offset: [0.0, 0.0, 0.0], scale: [0.9, 0.03, 0.6] },
+            Lobe { offset: [0.0, 0.16, 0.0], scale: [0.2, 0.14, 0.2] },
+            Lobe { offset: [0.0, 0.1, 0.4], scale: [0.22, 0.02, 0.1] },
+            Lobe { offset: [0.0, 0.3, -0.18], scale: [0.07, 0.07, 0.07] },
+            Lobe { offset: [0.0, -0.24, 0.0], scale: [0.34, 0.035, 0.34] },
+            Lobe { offset: [0.0, -0.58, 0.0], scale: [0.02, 0.3, 0.02] },
+            Lobe { offset: [0.0, -0.88, 0.0], scale: [0.05, 0.03, 0.05] },
+        ],
+        dot: [0.55, 0.85, 1.0],
+        ..Look::ROCK
+    };
+    /// The Roadster: Falcon Heavy's upper stage with the car on its nose.
+    const ROADSTER: Look = Look {
+        color: [0.9, 0.9, 0.9],
+        color2: [0.7, 0.1, 0.1],
+        feature: feature::SPACECRAFT,
+        craters: 0.0,
+        lobes: &[
+            Lobe { offset: [0.0, -0.1, 0.0], scale: [0.28, 1.0, 0.28] },
+            Lobe { offset: [0.0, 0.95, 0.0], scale: [0.2, 0.12, 0.2] },
+            Lobe { offset: [0.0, 1.15, 0.0], scale: [0.16, 0.08, 0.32] },
+        ],
+        dot: [0.55, 0.85, 1.0],
+        ..Look::ROCK
+    };
     const NONE: Look = Look { shade: Shade::None, dot: [0.9, 0.8, 0.6], ..Look::ROCK };
 }
 
@@ -372,6 +436,9 @@ const NEW_HORIZONS: &str = "NASA New Horizons mission";
 const VOYAGER: &str = "NASA/JPL Voyager mission";
 const DAWN: &str = "NASA Dawn mission";
 const MPC: &str = "IAU Minor Planet Center";
+const PARKER: &str = "NASA / Johns Hopkins APL Parker Solar Probe mission";
+const WEBB: &str = "NASA / ESA / CSA Webb mission";
+const HORIZONS: &str = "NASA/JPL Horizons";
 
 pub static BODIES: &[Body] = &[
     // ------------------------------------------------------------------ Sun
@@ -412,6 +479,43 @@ pub static BODIES: &[Body] = &[
             idea(Debated, "Will the red-giant Sun swallow Earth? Mercury and Venus will be engulfed; whether Earth escapes depends on how much mass the Sun loses (widening Earth's orbit), and models disagree."),
         ],
         missions: &["SOHO (ESA/NASA, 1995–)", "Solar Dynamics Observatory (NASA, 2010–)", "Parker Solar Probe (NASA, 2018–)", "Solar Orbiter (ESA/NASA, 2020–)", "Aditya-L1 (ISRO, 2023–)", "Proba-3 (ESA, 2024–; artificial eclipses)", "PUNCH (NASA, 2025–)"],
+    },
+    Body {
+        id: "parker",
+        name: "Parker Solar Probe",
+        kind: Kind::Spacecraft,
+        parent: Some("sun"),
+        tagline: "The spacecraft that flies through the Sun's corona, closer and faster than anything before it.",
+        radius_km: 0.001_5,
+        // JPL Horizons, heliocentric ecliptic elements of 1 January 2025 (JD
+        // 2460676.5): the orbit has been fixed since the last Venus flyby.
+        motion: Motion::Craft {
+            orbit: OrbitSpec::Classical { a: 0.388_49, e: 0.881_92, i: 3.395, node: 76.650, peri: 68.455, m: 30.578, epoch: 2025.000_68 },
+            launched: 2018.61,
+        },
+        spin: Spin::FaceSun,
+        look: Look::PARKER,
+        stats: &[
+            ("Launched", "12 August 2018"),
+            ("Closest to the Sun", "6.1 million km above the surface (0.046 AU)"),
+            ("Top speed", "about 692,000 km/h (192 km/s)"),
+            ("Orbit", "88 days, out to Venus's distance"),
+            ("Venus flybys", "7, the last on 6 November 2024"),
+            ("Heat shield", "2.4 m across, 11.4 cm thick"),
+        ],
+        facts: &[
+            fact("Parker Solar Probe launched on 12 August 2018 and used seven flybys of Venus, the last on 6 November 2024, to shrink its orbit until it skims the Sun.", PARKER),
+            fact("On 28 April 2021 it became the first spacecraft to fly through the corona, crossing the boundary where the Sun's magnetic field still holds its atmosphere, 18.8 solar radii (13 million km) above the surface. The boundary turned out to be wrinkled, not smooth.", NASA),
+            fact("Its record pass of 24 December 2024 took it 6.1 million km from the Sun's surface at about 692,000 km/h, the closest and fastest any spacecraft has flown. It now repeats that pass about every three months.", PARKER),
+            fact("Its carbon-composite heat shield, 2.4 m across and 11.4 cm thick, is built to take nearly 1,400 °C; on the closest passes it is expected to reach about 1,000 °C.", NASA),
+            fact("It was named in 2017 for Eugene Parker, who proposed the solar wind in the 1950s — the first NASA mission named for a living person.", NASA),
+            fact("Its prime mission ended with its 24th close pass in June 2025. NASA has extended it through 2029, and on 1 December 2026 it completed its 30th pass.", PARKER),
+        ],
+        ideas: &[
+            idea(Debated, "Where do 'switchbacks' come from? Parker found the solar wind near the Sun full of sudden kinks in the magnetic field. Its 2021 passage through the corona traced one source to funnels of magnetic field at the visible surface, but whether they are made there or grow on the way out is not settled."),
+            idea(Open, "How long can it keep going? Its orbit needs no more flybys, so it can repeat the same pass every three months for as long as it stays healthy. NASA has extended the mission through 2029 to follow the Sun's activity down from its 2024 maximum."),
+        ],
+        missions: &["Orbit shown is its final one, reached at the Venus flyby of November 2024; its earlier orbits were wider, so for 2018–2024 the position is only indicative", "Elements: JPL Horizons, 1 January 2025"],
     },
     // -------------------------------------------------------------- Mercury
     Body {
@@ -588,6 +692,40 @@ pub static BODIES: &[Body] = &[
         ],
         missions: &["Luna (USSR, 1959–1976)", "Apollo (NASA, crewed landings 1969–1972)", "Lunar Reconnaissance Orbiter (NASA, 2009–)", "Chang'e 3–6 (China, 2013–2024)", "Chandrayaan-3 (India, 2023)", "Commercial landers (CLPS: Odysseus 2024, Blue Ghost and Athena 2025)", "Artemis II (NASA, April 2026): the first crewed flight around the Moon since 1972"],
     },
+    Body {
+        id: "jwst",
+        name: "JWST",
+        kind: Kind::Spacecraft,
+        parent: Some("earth"),
+        tagline: "The James Webb Space Telescope, parked beyond Earth where the Sun, Earth and Moon all stay behind its sunshield.",
+        radius_km: 0.01,
+        // L2 lies 1.5 million km out; just over 0.01 AU, so the readout
+        // does not flicker between kilometres and AU.
+        motion: Motion::Lagrange { au: 0.010_04, launched: 2021.98 },
+        spin: Spin::FaceSun,
+        look: Look::WEBB,
+        stats: &[
+            ("Launched", "25 December 2021, on an Ariane 5 from Kourou"),
+            ("Orbit", "around the Sun–Earth L2 point, 1.5 million km beyond Earth; one loop in about 6 months"),
+            ("Primary mirror", "6.5 m across, 18 gold-coated beryllium segments"),
+            ("Sunshield", "five layers, the size of a tennis court"),
+            ("Operating temperature", "below 50 K (−223 °C)"),
+            ("Mass", "about 6,500 kg"),
+        ],
+        facts: &[
+            fact("The James Webb Space Telescope launched on 25 December 2021 on an Ariane 5 from Kourou, French Guiana. A five-minute burn on 24 January 2022 settled it into orbit around L2, 1.5 million km beyond Earth.", WEBB),
+            fact("At L2 the Sun, Earth and Moon all lie on one side, so a single sunshield keeps their heat off the telescope. Webb does not sit at the point itself but loops around it, in an orbit larger than the Moon's that takes about six months.", WEBB),
+            fact("Its 6.5 m primary mirror is 18 gold-coated beryllium hexagons that unfolded in space. Behind the five-layer sunshield, as big as a tennis court, the telescope works below 50 K (−223 °C).", WEBB),
+            fact("Ariane 5 placed it so accurately that the propellant saved on the way should keep it on station for more than 20 years, against a design life of 5–10.", WEBB),
+            fact("Its first full-colour images and spectra were released on 11–12 July 2022, once six months of unfolding, cooling and mirror alignment were done.", WEBB),
+            fact("A micrometeoroid struck mirror segment C3 in late May 2022, leaving a distortion that adjusting the segment only partly removed. Since its second year the telescope has kept its mirror turned away from its direction of travel where it can; it still performs twice as well as required.", WEBB),
+            fact("Built to see the first galaxies, it studies the Solar System too: it found carbon dioxide on Europa that most likely came up from the ocean, methane gas at Makemake, and in August 2025 measured the carbon-dioxide-rich coma of the interstellar comet 3I/ATLAS.", WEBB),
+        ],
+        ideas: &[
+            idea(Open, "How long will it last? Propellant should hold it at L2 into the 2040s; the harder limit may be micrometeoroids, which hit the bare mirror once or twice a month. The May 2022 strike was worse than the models predicted, so the question is how often such strikes come."),
+        ],
+        missions: &["Drawn at the L2 point itself; the telescope loops around it, up to 830,000 km away. Like the moons, it is drawn far farther from Earth than it is", "Position shown is approximate"],
+    },
     // ----------------------------------------------------------------- Mars
     Body {
         id: "mars",
@@ -696,6 +834,39 @@ pub static BODIES: &[Body] = &[
         ],
         ideas: &[idea(Debated, "Like Phobos, it may be a captured asteroid or reassembled debris from an ancient impact on Mars; the two moons may not share the same origin.")],
         missions: &["Viking 2 close flyby (NASA, 1977)", "Hope orbiter close-up images (UAE, 2023)"],
+    },
+    Body {
+        id: "tesla-roadster",
+        name: "Tesla Roadster",
+        kind: Kind::Spacecraft,
+        parent: Some("sun"),
+        tagline: "A sports car on a rocket stage, the test payload of the first Falcon Heavy, drifting between the orbits of Earth and Mars.",
+        radius_km: 0.007,
+        // JPL Horizons, heliocentric ecliptic elements of 1 January 2025 (JD
+        // 2460676.5), from the orbit fitted to its 2018 observations.
+        motion: Motion::Craft {
+            orbit: OrbitSpec::Classical { a: 1.325_24, e: 0.255_95, i: 1.075, node: 316.88, peri: 177.77, m: 190.16, epoch: 2025.000_68 },
+            launched: 2018.10,
+        },
+        spin: Spin::None,
+        look: Look::ROADSTER,
+        stats: &[
+            ("Launched", "6 February 2018, 20:45 UTC"),
+            ("Rocket", "Falcon Heavy, first flight"),
+            ("Orbit", "0.99–1.66 AU, 557 days"),
+            ("Closest to Mars", "7.4 million km, 7 October 2020"),
+            ("Last observed", "19 March 2018"),
+        ],
+        facts: &[
+            fact("The Roadster was the dummy payload of the first Falcon Heavy, launched from Kennedy Space Center on 6 February 2018 with a spacesuited mannequin, 'Starman', at the wheel. A third burn of the rocket's upper stage sent it into orbit around the Sun.", HORIZONS),
+            fact("Its orbit runs from just inside Earth's, at 0.99 AU, out to 1.66 AU, beyond Mars's average distance, once every 557 days.", HORIZONS),
+            fact("It passed 7.4 million km from Mars on 7 October 2020 and should come within about 2.4 million km on 22 April 2035; its first close pass of Earth is due on 11 January 2047, at about 4.8 million km.", HORIZONS),
+            fact("Telescopes followed it for six weeks, until 19 March 2018, before it faded from view. JPL's orbit rests on those 374 observations, so the true position drifts further from the one shown as the years pass.", HORIZONS),
+        ],
+        ideas: &[
+            cited(Open, "Where will it end up? Repeated close passes of Earth make its path a random walk that cannot be predicted beyond a few centuries. Simulations give it a half-life of about 15 million years, with the likeliest ends a collision with Earth (about one chance in five in that time), Venus or the Sun; Mars and Mercury are almost never hit.", "Rein, Tamayo & Vokrouhlický, Aerospace (2018)"),
+        ],
+        missions: &["Position follows the orbit JPL fitted to its 2018 observations; nothing has tracked it since, so the error grows with time"],
     },
     // ------------------------------------------------------- asteroid belt
     Body {
@@ -2069,6 +2240,22 @@ mod tests {
                     assert!(!source.is_empty(), "{}: {}", b.id, i.text);
                 }
                 assert!(!leans_on_a_study(i.text) || i.source.is_some(), "{}: names a study but not its source: {}", b.id, i.text);
+            }
+        }
+    }
+
+    #[test]
+    fn spacecraft_are_launched_within_the_games_dates() {
+        for b in BODIES {
+            let launched = match b.motion {
+                Motion::Probe { launched, .. } | Motion::Craft { launched, .. } | Motion::Lagrange { launched, .. } => launched,
+                _ => continue,
+            };
+            assert_eq!(b.kind, Kind::Spacecraft, "{}", b.id);
+            assert!((1957.0..2050.0).contains(&launched), "{}: launched {launched}", b.id);
+            if let Motion::Lagrange { .. } = b.motion {
+                let parent = &BODIES[index_of(b.parent.unwrap()).unwrap()];
+                assert_eq!(parent.kind, Kind::Planet, "{} must hang on a planet's orbit", b.id);
             }
         }
     }

@@ -935,9 +935,10 @@ impl App {
                 visible &= !discs.iter().any(|&(j, dx, dy, dr, dd)| j != i && dd < dist && (x - dx).powi(2) + (y - dy).powi(2) < dr * dr);
                 if !is_selected {
                     match (b.kind, self.sim.parent[i]) {
-                        // A moon is labelled once it separates from its planet,
-                        // and alongside the planet's own label when that is in view.
-                        (Kind::Moon, Some(p)) => {
+                        // A moon (or Webb, at Earth's L2) is labelled once it
+                        // separates from its planet, and alongside the planet's
+                        // own label when that is in view.
+                        (Kind::Moon | Kind::Spacecraft, Some(p)) if p != 0 => {
                             let sep = (self.sim.states[i].pos - self.sim.states[p].pos).length() * self.cam.pixels_per_unit(dist, h);
                             visible &= sep > 28.0 && (shown[p] || !on_screen(screen[p]));
                         }
@@ -1024,7 +1025,9 @@ impl App {
                 fmt_duration(earth.length() * astro::LIGHT_SECONDS_PER_AU)
             ),
             ("planet-nine", _) => "Its true position, if it exists, is unknown.".to_string(),
-            (_, Motion::Probe { launched, .. }) if !self.sim.states[i].exists => {
+            (_, Motion::Probe { launched, .. } | Motion::Craft { launched, .. } | Motion::Lagrange { launched, .. })
+                if !self.sim.states[i].exists =>
+            {
                 format!("Not launched yet on this date (launch {}).", launched.floor())
             }
             _ => {
