@@ -166,6 +166,9 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 6px 10px;
+  /* Sized to its buttons: placed with left: 50%, it would otherwise be
+     held to half the game's width and wrap early. */
+  width: max-content;
   max-width: calc(100% - 16px);
   padding: 6px;
   border: 1px solid var(--tss-line);

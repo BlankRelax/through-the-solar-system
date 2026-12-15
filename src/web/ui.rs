@@ -19,8 +19,9 @@ const TEMPLATE: &str = r#"
 </div>
 <div class="tss-bar" role="toolbar" aria-label="Controls">
   <div class="tss-group">
-    <button type="button" data-action="prev" aria-label="Previous stop" title="Previous stop ( [ )">&#8249;</button>
-    <button type="button" data-action="next" class="tss-primary" title="Next stop ( ] )">Next stop &#8250;</button>
+    <button type="button" data-action="home" title="Overview (Home or 0)">Overview</button>
+    <button type="button" data-action="prev" aria-label="Previous stop" title="Previous stop ([ or P)">&#8249;</button>
+    <button type="button" data-action="next" class="tss-primary" title="Next stop (] or N)">Next stop &#8250;</button>
   </div>
   <div class="tss-group tss-time" role="group" aria-label="Time">
     <button type="button" data-action="slower" aria-label="Slow time down" title="Slower ( , )">&#171;</button>
@@ -32,7 +33,7 @@ const TEMPLATE: &str = r#"
     <button type="button" data-action="orbits" aria-pressed="true" title="Orbits (O)">Orbits</button>
     <button type="button" data-action="labels" aria-pressed="true" title="Labels (L)">Labels</button>
     <button type="button" data-action="journal" class="tss-journal-button" title="Journal (J)">Journal</button>
-    <button type="button" data-action="help" aria-label="Help, scale and credits" title="Help (H)">?</button>
+    <button type="button" data-action="help" aria-label="Help, scale and credits" title="Help (H or ?)">?</button>
     <button type="button" data-action="fullscreen" aria-label="Full screen" title="Full screen">&#x26F6;</button>
   </div>
 </div>
@@ -63,12 +64,13 @@ const TEMPLATE: &str = r#"
       <div><dt>Arrow keys</dt><dd>Turn (or circle the object you are visiting)</dd></div>
       <div><dt>Shift</dt><dd>Fly five times faster</dd></div>
       <div><dt>Click</dt><dd>Select an object and read about it</dd></div>
-      <div><dt>Double-click, G, Enter</dt><dd>Fly to the selected object</dd></div>
-      <div><dt>[ and ]</dt><dd>Previous and next stop on the grand tour</dd></div>
+      <div><dt>Double-click, G, Enter</dt><dd>Fly to the selected object, or to the label that has keyboard focus</dd></div>
+      <div><dt>[ / ], P / N</dt><dd>Previous and next stop on the grand tour</dd></div>
+      <div><dt>Home or 0</dt><dd>Back to the overview above the planets</dd></div>
       <div><dt>Space</dt><dd>Pause or resume time</dd></div>
       <div><dt>, and .</dt><dd>Slow time down or speed it up</dd></div>
       <div><dt>T</dt><dd>Back to the present moment</dd></div>
-      <div><dt>O, L, J, H</dt><dd>Orbits, labels, journal, this help</dd></div>
+      <div><dt>O, L, J, H or ?</dt><dd>Orbits, labels, journal, this help</dd></div>
       <div><dt>Esc</dt><dd>Close a panel, or stop and fly freely</dd></div>
     </dl>
     <h2>About the scale</h2>
@@ -434,13 +436,34 @@ impl Ui {
         !self.intro.hidden()
     }
 
+    /// Shows the help or journal card and puts keyboard focus inside it.
+    fn show_overlay(&self, overlay: &HtmlElement) {
+        overlay.set_hidden(false);
+        if let Ok(Some(b)) = overlay.query_selector("[data-action=close-overlay]") {
+            b.unchecked_into::<HtmlElement>().focus().ok();
+        }
+    }
+
+    /// Hides a card, and if focus was inside it brings focus back to the
+    /// game: left on a hidden button it would fall to the page body, and no
+    /// shortcut would work until the next click.
+    fn hide_overlay(&self, overlay: &HtmlElement) {
+        if overlay.hidden() {
+            return;
+        }
+        let inside = self.doc.active_element().is_some_and(|a| overlay.contains(Some(a.as_ref())));
+        overlay.set_hidden(true);
+        if inside {
+            self.root.focus().ok();
+        }
+    }
+
     pub fn show_help(&self, on: bool) {
-        self.help.set_hidden(!on);
         if on {
-            self.journal.set_hidden(true);
-            if let Ok(Some(b)) = self.help.query_selector("[data-action=close-overlay]") {
-                b.unchecked_into::<HtmlElement>().focus().ok();
-            }
+            self.hide_overlay(&self.journal);
+            self.show_overlay(&self.help);
+        } else {
+            self.hide_overlay(&self.help);
         }
     }
 
@@ -449,10 +472,12 @@ impl Ui {
     }
 
     pub fn show_journal(&self, on: bool, visited: &[bool]) {
-        self.journal.set_hidden(!on);
         if on {
-            self.help.set_hidden(true);
+            self.hide_overlay(&self.help);
             self.update_journal(visited);
+            self.show_overlay(&self.journal);
+        } else {
+            self.hide_overlay(&self.journal);
         }
     }
 
@@ -476,8 +501,8 @@ impl Ui {
     }
 
     pub fn close_overlays(&self) {
-        self.help.set_hidden(true);
-        self.journal.set_hidden(true);
+        self.hide_overlay(&self.help);
+        self.hide_overlay(&self.journal);
         self.root.focus().ok();
     }
 }

@@ -12,7 +12,8 @@ use std::rc::Rc;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 use web_sys::{
-    AddEventListenerOptions, Element, Event, EventTarget, HtmlElement, KeyboardEvent, PointerEvent, WebGl2RenderingContext, WheelEvent,
+    AddEventListenerOptions, Element, Event, EventTarget, FocusEvent, HtmlElement, KeyboardEvent, Node, PointerEvent,
+    WebGl2RenderingContext, WheelEvent,
 };
 
 /// An event listener the game added, kept so that it can be removed again.
@@ -104,7 +105,7 @@ pub fn stop(container: HtmlElement) {
 
 /// Keys (`KeyboardEvent.key`) the game uses whose default, scrolling the
 /// page or opening the browser's quick find, is suppressed.
-const GAME_KEYS: [&str; 7] = [" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "/", "?"];
+const GAME_KEYS: [&str; 8] = [" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "/", "?"];
 
 /// Starts the game inside `container`. `options` may set `assets` (the
 /// folder holding the texture maps, default `textures/`) and `textures` (a
@@ -204,8 +205,18 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
             // Alt together is AltGr, which types [ and ] on many European
             // layouts), and buttons respond to Enter and Space themselves.
             let alt_gr = e.ctrl_key() && e.alt_key();
-            let on_button =
-                e.target().and_then(|t| t.dyn_into::<Element>().ok()).is_some_and(|t| t.tag_name() == "BUTTON" || t.tag_name() == "A");
+            let target = e.target().and_then(|t| t.dyn_into::<Element>().ok());
+            let on_button = target.as_ref().is_some_and(|t| t.tag_name() == "BUTTON" || t.tag_name() == "A");
+            // Enter on an object's label flies there, as the help card says;
+            // the label's own click would only select it again.
+            if down && key == "Enter" {
+                let label = target.as_ref().filter(|t| t.class_list().contains("tss-label"));
+                if let Some(Action::Select(i)) = label.and_then(|t| t.get_attribute("data-action")).and_then(|a| Action::parse(&a)) {
+                    e.prevent_default();
+                    q.borrow_mut().push_back(Input::Action(Action::Fly(i)));
+                    return;
+                }
+            }
             if ((e.ctrl_key() || e.alt_key()) && !alt_gr) || e.meta_key() || (on_button && (key == "Enter" || key == " ")) {
                 // Still note the release: a key let go while Ctrl is held
                 // would otherwise stay held and keep the camera flying.
@@ -220,8 +231,25 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
             q.borrow_mut().push_back(Input::Key { key, code, down });
         });
     }
+    // A key held while focus leaves the game is never seen released: the
+    // keyup goes wherever focus went. So every way out clears the held keys.
     let q = queue.clone();
     listen(&mut listeners, &window, "blur", true, move |_: Event| q.borrow_mut().push_back(Input::Blur));
+    let q = queue.clone();
+    let game = root.clone();
+    listen(&mut listeners, &root, "focusout", true, move |e: FocusEvent| {
+        let within = e.related_target().and_then(|t| t.dyn_into::<Node>().ok()).is_some_and(|t| game.contains(Some(&t)));
+        if !within {
+            q.borrow_mut().push_back(Input::Blur);
+        }
+    });
+    let q = queue.clone();
+    let document = doc.clone();
+    listen(&mut listeners, &doc, "visibilitychange", true, move |_: Event| {
+        if document.hidden() {
+            q.borrow_mut().push_back(Input::Blur);
+        }
+    });
 
     let storage = window.local_storage().ok().flatten();
     let reduced_motion = window.match_media("(prefers-reduced-motion: reduce)").ok().flatten().is_some_and(|m| m.matches());

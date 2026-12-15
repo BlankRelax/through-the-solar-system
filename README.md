@@ -56,13 +56,17 @@ the real ones.
 | Arrow keys | Turn (or circle the object you are visiting) |
 | Shift | Fly five times faster |
 | Click | Select an object and read about it |
-| Double-click, G, Enter | Fly to the selected object |
-| [ and ] | Previous and next stop on the grand tour |
+| Double-click, G, Enter | Fly to the selected object, or to the label that has keyboard focus |
+| [ / ], P / N | Previous and next stop on the grand tour |
+| Home or 0 | Back to the overview above the planets |
 | Space | Pause or resume time |
 | , and . | Slow time down or speed it up |
 | T | Back to the present moment |
-| O, L, J, H | Orbits, labels, journal, help |
+| O, L, J, H or ? | Orbits, labels, journal, help |
 | Esc | Close a panel, or stop and fly freely |
+
+The flight keys go by position, so the same cluster works on an AZERTY or Dvorak keyboard; the
+other shortcuts go by the letter on the key.
 
 ## Building
 
