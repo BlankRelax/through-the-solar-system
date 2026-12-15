@@ -198,7 +198,8 @@
   background: rgba(255, 255, 255, 0.14);
 }
 
-.tss .tss-bar button[aria-pressed="true"] {
+.tss .tss-bar button[aria-pressed="true"],
+.tss .tss-bar button.is-paused {
   border-color: var(--tss-line);
   color: var(--tss-accent);
 }
@@ -476,6 +477,11 @@
   overscroll-behavior: contain;
   user-select: text;
   -webkit-user-select: text;
+}
+
+/* the card itself takes focus when it opens; the ring is for its buttons */
+.tss .tss-card:focus {
+  outline: none;
 }
 
 .tss .tss-card--wide {

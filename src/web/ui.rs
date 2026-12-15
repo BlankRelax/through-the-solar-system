@@ -17,7 +17,7 @@ const TEMPLATE: &str = r#"
   <p class="tss-where"></p>
   <p class="tss-near"></p>
 </div>
-<div class="tss-bar" role="toolbar" aria-label="Controls">
+<div class="tss-bar" role="group" aria-label="Controls">
   <div class="tss-group">
     <button type="button" data-action="home" title="Overview (Home or 0)">Overview</button>
     <button type="button" data-action="prev" aria-label="Previous stop" title="Previous stop ([ or P)">&#8249;</button>
@@ -25,7 +25,7 @@ const TEMPLATE: &str = r#"
   </div>
   <div class="tss-group tss-time" role="group" aria-label="Time">
     <button type="button" data-action="slower" aria-label="Slow time down" title="Slower ( , )">&#171;</button>
-    <button type="button" data-action="pause" class="tss-pause" aria-label="Pause time" aria-pressed="false" title="Pause (Space)">&#10074;&#10074;</button>
+    <button type="button" data-action="pause" class="tss-pause" aria-label="Pause time" title="Pause (Space)">&#10074;&#10074;</button>
     <button type="button" data-action="faster" aria-label="Speed time up" title="Faster ( . )">&#187;</button>
     <button type="button" data-action="now" title="Back to the present (T)">Now</button>
   </div>
@@ -40,9 +40,9 @@ const TEMPLATE: &str = r#"
 <aside class="tss-panel" hidden aria-label="About the selected object"><div class="tss-panel-scroll"></div></aside>
 <div class="tss-toast" role="status" aria-live="polite"></div>
 <div class="tss-overlay tss-intro">
-  <div class="tss-card">
+  <div class="tss-card" role="dialog" aria-modal="true" aria-labelledby="tss-intro-title" tabindex="-1">
     <p class="tss-kicker">An annotated flight</p>
-    <h2>Through the Solar System</h2>
+    <h2 id="tss-intro-title">Through the Solar System</h2>
     <p>You are a point of view, free to drift from the Sun out to the Oort cloud. Every object is annotated with <strong>verified facts</strong>, each with its source, and <strong>hypotheses</strong>, each labelled with how settled it is.</p>
     <p>The planets are where they really are right now, worked out from NASA/JPL orbital elements, and time runs at one hour per second. Distances and sizes are squeezed so it all fits &mdash; see Help for the true scale.</p>
     <div class="tss-actions">
@@ -53,7 +53,7 @@ const TEMPLATE: &str = r#"
   </div>
 </div>
 <div class="tss-overlay tss-help" hidden>
-  <div class="tss-card tss-card--wide" role="dialog" aria-label="Help">
+  <div class="tss-card tss-card--wide" role="dialog" aria-modal="true" aria-label="Help" tabindex="-1">
     <h2>How to fly</h2>
     <dl class="tss-keys">
       <div><dt>Drag</dt><dd>Look around, or circle the object you are visiting</dd></div>
@@ -92,7 +92,7 @@ const TEMPLATE: &str = r#"
   </div>
 </div>
 <div class="tss-overlay tss-journal" hidden>
-  <div class="tss-card tss-card--wide" role="dialog" aria-label="Journal">
+  <div class="tss-card tss-card--wide" role="dialog" aria-modal="true" aria-label="Journal" tabindex="-1">
     <h2>Journal</h2>
     <p class="tss-journal-count"></p>
     <ul class="tss-journal-list"></ul>
@@ -105,6 +105,7 @@ pub struct Ui {
     doc: Document,
     pub root: HtmlElement,
     pub canvas: HtmlCanvasElement,
+    labels_layer: HtmlElement,
     labels: Vec<Option<HtmlElement>>,
     label_shown: Vec<Option<(i32, i32)>>,
     hud: HtmlElement,
@@ -128,6 +129,9 @@ pub struct Ui {
     journal: HtmlElement,
     journal_count: HtmlElement,
     journal_items: Vec<HtmlElement>,
+    /// Where keyboard focus goes back to when the open card closes: the
+    /// button that opened it, or the game itself.
+    returns: Option<HtmlElement>,
     texts: [String; 5],
 }
 
@@ -202,9 +206,10 @@ impl Ui {
         // iPhone) gets no button for it.
         let fullscreen = find(&root, "[data-action=fullscreen]");
         fullscreen.set_hidden(!doc.fullscreen_enabled());
-        Ui {
+        let ui = Ui {
             doc: doc.clone(),
             canvas,
+            labels_layer: layer,
             labels,
             label_shown: vec![None; BODIES.len()],
             hud: find(&root, ".tss-hud"),
@@ -228,9 +233,12 @@ impl Ui {
             journal: find(&root, ".tss-journal"),
             journal_count: find(&root, ".tss-journal-count"),
             journal_items,
+            returns: None,
             texts: Default::default(),
             root,
-        }
+        };
+        ui.update_inert(); // the title card is up
+        ui
     }
 
     // --- readout --------------------------------------------------------------
@@ -244,8 +252,11 @@ impl Ui {
     }
 
     pub fn set_paused(&self, paused: bool) {
-        self.pause.set_attribute("aria-pressed", if paused { "true" } else { "false" }).ok();
+        // The button's name changes, so its pressed state does not: "Resume
+        // time, pressed" would say two things at once.
+        self.pause.class_list().toggle_with_force("is-paused", paused).ok();
         self.pause.set_attribute("aria-label", if paused { "Resume time" } else { "Pause time" }).ok();
+        self.pause.set_attribute("title", if paused { "Resume (Space)" } else { "Pause (Space)" }).ok();
         self.pause.set_inner_html(if paused { "&#9654;" } else { "&#10074;&#10074;" });
     }
 
@@ -315,7 +326,13 @@ impl Ui {
     pub fn mark_selected_label(&self, selected: Option<usize>) {
         for (i, el) in self.labels.iter().enumerate() {
             if let Some(el) = el {
-                el.class_list().toggle_with_force("is-selected", Some(i) == selected).ok();
+                let on = Some(i) == selected;
+                el.class_list().toggle_with_force("is-selected", on).ok();
+                if on {
+                    el.set_attribute("aria-current", "true").ok();
+                } else {
+                    el.remove_attribute("aria-current").ok();
+                }
             }
         }
     }
@@ -338,6 +355,9 @@ impl Ui {
         let add = |to: &Element, child: &Element| {
             to.append_child(child).ok();
         };
+        // The panel is rebuilt, so focus on one of its buttons (Fly here,
+        // Next) would fall to the page body; it goes back to the game.
+        let refocus = self.doc.active_element().is_some_and(|a| self.panel.contains(Some(a.as_ref())));
         let scroll = &self.panel_scroll;
         scroll.set_text_content(None);
 
@@ -416,6 +436,9 @@ impl Ui {
         self.panel.set_attribute("aria-labelledby", "tss-panel-title").ok();
         self.panel_scroll.set_scroll_top(0);
         self.mark_selected_label(Some(i));
+        if refocus {
+            focus_quietly(&self.root);
+        }
     }
 
     pub fn set_live(&mut self, text: String) {
@@ -451,41 +474,69 @@ impl Ui {
     }
 
     pub fn hide_intro(&self) {
+        if self.intro.hidden() {
+            return;
+        }
+        let inside = self.doc.active_element().is_some_and(|a| self.intro.contains(Some(a.as_ref())));
         self.intro.set_hidden(true);
+        self.update_inert();
+        if inside {
+            focus_quietly(&self.root);
+        }
     }
 
     pub fn intro_open(&self) -> bool {
         !self.intro.hidden()
     }
 
-    /// Shows the help or journal card and puts keyboard focus inside it.
-    fn show_overlay(&self, overlay: &HtmlElement) {
-        overlay.set_hidden(false);
-        if let Ok(Some(b)) = overlay.query_selector("[data-action=close-overlay]") {
-            b.unchecked_into::<HtmlElement>().focus().ok();
+    /// While a card is up it is the only thing to use: the labels, the
+    /// controls and the panel behind it are inert (not focusable, clickable
+    /// or read out), so Tab goes straight into the card.
+    fn update_inert(&self) {
+        let modal = self.intro_open() || self.help_open() || self.journal_open();
+        for el in [&self.labels_layer, &self.bar, &self.panel] {
+            el.set_inert(modal);
         }
     }
 
-    /// Hides a card, and if focus was inside it brings focus back to the
-    /// game: left on a hidden button it would fall to the page body, and no
-    /// shortcut would work until the next click.
-    fn hide_overlay(&self, overlay: &HtmlElement) {
+    /// Shows the help or journal card and moves keyboard focus onto it,
+    /// noting where focus came from so that closing the card can put it back.
+    fn show_overlay(&mut self, overlay: &HtmlElement) {
+        if self.returns.is_none() {
+            let from = self.doc.active_element().and_then(|a| a.dyn_into::<HtmlElement>().ok());
+            let in_game = from.filter(|a| self.root.contains(Some(a)) && !self.help.contains(Some(a)) && !self.journal.contains(Some(a)));
+            self.returns = Some(in_game.unwrap_or_else(|| self.root.clone()));
+        }
+        overlay.set_hidden(false);
+        self.update_inert();
+        if let Ok(Some(card)) = overlay.query_selector(".tss-card") {
+            focus_quietly(card.unchecked_ref());
+        }
+    }
+
+    /// Hides a card, and if focus was inside it gives focus back to where
+    /// it came from: left on a hidden element it would fall to the page
+    /// body, and no shortcut would work until the next click.
+    fn hide_overlay(&mut self, overlay: &HtmlElement) {
         if overlay.hidden() {
             return;
         }
         let inside = self.doc.active_element().is_some_and(|a| overlay.contains(Some(a.as_ref())));
         overlay.set_hidden(true);
+        self.update_inert();
+        let back = self.returns.take();
         if inside {
-            self.root.focus().ok();
+            let usable = |b: &HtmlElement| b.is_connected() && b.closest("[hidden]").ok().flatten().is_none();
+            focus_quietly(&back.filter(usable).unwrap_or_else(|| self.root.clone()));
         }
     }
 
-    pub fn show_help(&self, on: bool) {
+    pub fn show_help(&mut self, on: bool) {
         if on {
-            self.hide_overlay(&self.journal);
-            self.show_overlay(&self.help);
+            self.hide_overlay(&self.journal.clone());
+            self.show_overlay(&self.help.clone());
         } else {
-            self.hide_overlay(&self.help);
+            self.hide_overlay(&self.help.clone());
         }
     }
 
@@ -493,13 +544,13 @@ impl Ui {
         !self.help.hidden()
     }
 
-    pub fn show_journal(&self, on: bool, visited: &[bool]) {
+    pub fn show_journal(&mut self, on: bool, visited: &[bool]) {
         if on {
-            self.hide_overlay(&self.help);
+            self.hide_overlay(&self.help.clone());
             self.update_journal(visited);
-            self.show_overlay(&self.journal);
+            self.show_overlay(&self.journal.clone());
         } else {
-            self.hide_overlay(&self.journal);
+            self.hide_overlay(&self.journal.clone());
         }
     }
 
@@ -514,17 +565,19 @@ impl Ui {
             "{n} of {} charted. Fly close to an object, or arrive at a region, to add it.",
             visited.len()
         )));
-        for (item, &v) in self.journal_items.iter().zip(visited) {
+        for ((item, &v), b) in self.journal_items.iter().zip(visited).zip(BODIES.iter()) {
             item.class_list().toggle_with_force("is-visited", v).ok();
+            // The tick is only drawn; the name says whether it is there.
+            let state = if v { "charted" } else { "not yet charted" };
+            item.set_attribute("aria-label", &format!("{} ({}), {state}", b.name, b.kind.label())).ok();
             if let Ok(Some(mark)) = item.query_selector(".tss-check") {
                 mark.set_text_content(Some(if v { "✓" } else { "○" }));
             }
         }
     }
 
-    pub fn close_overlays(&self) {
-        self.hide_overlay(&self.help);
-        self.hide_overlay(&self.journal);
-        self.root.focus().ok();
+    pub fn close_overlays(&mut self) {
+        self.hide_overlay(&self.help.clone());
+        self.hide_overlay(&self.journal.clone());
     }
 }

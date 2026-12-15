@@ -527,12 +527,10 @@ impl App {
             }
             Action::Tour => {
                 self.ui.hide_intro();
-                self.ui.root.focus().ok();
                 self.act(Action::Fly(0));
             }
             Action::Explore => {
                 self.ui.hide_intro();
-                self.ui.root.focus().ok();
                 self.ui.toast("Free flight: drag to look, W A S D to move, scroll to change speed.", self.now_ms);
                 self.go_free();
             }
