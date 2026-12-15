@@ -76,7 +76,7 @@ const TEMPLATE: &str = r#"
       <div><dt>Esc</dt><dd>Close a panel, or stop and fly freely</dd></div>
     </dl>
     <h2>About the scale</h2>
-    <p>Space is almost entirely empty. If the Sun were a beach ball 70 cm wide, Earth would be a peppercorn 75 m away, Neptune would be 2.3 km away, Voyager 1 about 13 km away &mdash; and the nearest star another beach ball some 20,000 km away.</p>
+    <p>Space is almost entirely empty. If the Sun were a beach ball 70 cm wide, Earth would be a peppercorn 75 m away, Neptune would be 2.3 km away, Voyager 1 about 13 km away &mdash; and the nearest star, Proxima Centauri, a grapefruit-sized red dwarf some 20,000 km away.</p>
     <p>So that everything fits, this view squeezes distances from the Sun (drawn in proportion to the square root of the real distance) and enlarges sizes. <strong>Directions are true</strong>: each planet, dwarf planet and comet sits in its real direction from the Sun for the date shown, computed from NASA/JPL orbital elements, and Earth and the Moon turn to show the right side to the Sun. Moon positions other than our Moon's, and spacecraft positions, are approximate. Every number in the panels is the real value.</p>
     <h2>Reading the annotations</h2>
     <ul class="tss-legend">

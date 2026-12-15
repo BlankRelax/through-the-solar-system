@@ -1,11 +1,13 @@
 // Opens the built game (dist/) in headless Chrome, flies to a series of
-// objects, and saves a screenshot of each to .check/; then loses the WebGL
-// context and checks that the game comes back. Fails on any console error,
-// page exception or WebGL error.
+// objects, checking that each trip arrives and is charted, and saves a
+// screenshot of each to .check/; then loses the WebGL context and checks
+// that the game comes back. Fails on any console error, page exception or
+// WebGL error.
 //
 //   node scripts/build.mjs && node scripts/check.mjs [ids...]
 //   PAGE=file:///.../dist-single/through-the-solar-system.html node scripts/check.mjs earth
 //
+// With PAGE set (the single-file build) the screenshots go to .check/single-file/.
 // Needs Node 22+ (for the global WebSocket) and Chrome or Edge; set CHROME to
 // its path if it is not found.
 
@@ -18,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIST = join(ROOT, 'dist');
-const OUT = join(ROOT, '.check');
+const OUT = join(ROOT, '.check', process.env.PAGE ? 'single-file' : '');
 const PROFILE = join(tmpdir(), `tss-check-${process.pid}`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 mkdirSync(OUT, { recursive: true });
@@ -170,6 +172,8 @@ for (const [n, id] of stops.entries()) {
     await sleep(500);
     if ((await near()).startsWith('Visiting')) break;
   }
+  const arrived = await near();
+  if (!arrived.startsWith('Visiting')) problems.push(`did not arrive at ${id}: ${arrived || '(no readout)'}`);
   await sleep(800);
   await shot(`${String(n + 2).padStart(2, '0')}-${id}`);
 }
@@ -229,10 +233,15 @@ if (!process.env.PAGE) {
   if (restart !== 'ok') problems.push(`restart: ${restart}`);
 }
 
+// The readout must show a date, and every stop flown to must be in the
+// journal (an object is charted on arrival, a region when you stop in it).
 const hud = await evaluate(`document.querySelector('.tss-hud').innerText`);
 const journal = await evaluate(`document.querySelector('.tss-journal-button').textContent`);
 console.log(hud.replace(/\n/g, ' | '));
 console.log(journal);
+if (!/\b(1[89]|20)\d\d\b/.test(hud)) problems.push(`no date in the readout: ${hud.replace(/\n/g, ' | ')}`);
+const charted = Number(journal.match(/Journal (\d+)/)?.[1]);
+if (!(charted >= stops.length)) problems.push(`"${journal}" after ${stops.length} stops`);
 ws.close();
 chrome.kill();
 server.close();

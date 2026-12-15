@@ -495,7 +495,6 @@
   color: #fff;
 }
 
-.tss .tss-card h2 + p,
 .tss .tss-card p {
   margin: 0 0 12px;
 }
@@ -569,8 +568,10 @@
 
 .tss .tss-journal-list button {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 8px;
+  row-gap: 2px;
   width: 100%;
   min-height: 36px;
   padding: 6px 10px;
@@ -593,11 +594,6 @@
 .tss .tss-check {
   width: 1em;
   color: var(--tss-accent);
-}
-
-.tss .tss-journal-list button {
-  flex-wrap: wrap;
-  row-gap: 2px;
 }
 
 .tss .tss-journal-list button > span {
