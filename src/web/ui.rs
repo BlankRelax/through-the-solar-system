@@ -27,6 +27,7 @@ const TEMPLATE: &str = r#"
     <button type="button" data-action="slower" aria-label="Slow time down" title="Slower ( , )">&#171;</button>
     <button type="button" data-action="pause" class="tss-pause" aria-label="Pause time" title="Pause (Space)">&#10074;&#10074;</button>
     <button type="button" data-action="faster" aria-label="Speed time up" title="Faster ( . )">&#187;</button>
+    <button type="button" data-action="reverse" aria-pressed="false" title="Run time backwards (B)">Reverse</button>
     <button type="button" data-action="now" title="Back to the present (T)">Now</button>
   </div>
   <div class="tss-group">
@@ -69,6 +70,7 @@ const TEMPLATE: &str = r#"
       <div><dt>Home or 0</dt><dd>Back to the overview above the planets</dd></div>
       <div><dt>Space</dt><dd>Pause or resume time</dd></div>
       <div><dt>, and .</dt><dd>Slow time down or speed it up</dd></div>
+      <div><dt>B</dt><dd>Run time backwards, or forwards again</dd></div>
       <div><dt>T</dt><dd>Back to the present moment</dd></div>
       <div><dt>O, L, J, H or ?</dt><dd>Orbits, labels, journal, this help</dd></div>
       <div><dt>Esc</dt><dd>Close a panel, or stop and fly freely</dd></div>
@@ -115,6 +117,7 @@ pub struct Ui {
     near: HtmlElement,
     warp: HtmlElement,
     pause: HtmlElement,
+    reverse: HtmlElement,
     orbits: HtmlElement,
     labels_button: HtmlElement,
     journal_button: HtmlElement,
@@ -219,6 +222,7 @@ impl Ui {
             near: find(&root, ".tss-near"),
             warp: find(&root, ".tss-warp"),
             pause: find(&root, ".tss-pause"),
+            reverse: find(&root, "[data-action=reverse]"),
             orbits: find(&root, "[data-action=orbits]"),
             labels_button: find(&root, "[data-action=labels]"),
             journal_button: find(&root, ".tss-journal-button"),
@@ -258,6 +262,10 @@ impl Ui {
         self.pause.set_attribute("aria-label", if paused { "Resume time" } else { "Pause time" }).ok();
         self.pause.set_attribute("title", if paused { "Resume (Space)" } else { "Pause (Space)" }).ok();
         self.pause.set_inner_html(if paused { "&#9654;" } else { "&#10074;&#10074;" });
+    }
+
+    pub fn set_reverse(&self, on: bool) {
+        self.reverse.set_attribute("aria-pressed", if on { "true" } else { "false" }).ok();
     }
 
     /// The full-screen button says which way it will go next.

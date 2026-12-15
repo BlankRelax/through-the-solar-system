@@ -59,6 +59,7 @@ pub enum Action {
     Pause,
     Faster,
     Slower,
+    Reverse,
     Now,
     Orbits,
     Labels,
@@ -81,6 +82,7 @@ impl Action {
             "pause" => Action::Pause,
             "faster" => Action::Faster,
             "slower" => Action::Slower,
+            "reverse" => Action::Reverse,
             "now" => Action::Now,
             "orbits" => Action::Orbits,
             "labels" => Action::Labels,
@@ -178,6 +180,8 @@ pub struct App {
     days: f64,
     warp: usize,
     paused: bool,
+    /// Time runs backwards at the current warp.
+    reverse: bool,
     /// Keys held down, by position (`KeyboardEvent.code`).
     keys: HashSet<String>,
     pointers: Vec<(i32, f64, f64)>,
@@ -242,6 +246,7 @@ impl App {
             days,
             warp: DEFAULT_WARP,
             paused: false,
+            reverse: false,
             keys: HashSet::new(),
             pointers: Vec::new(),
             press: None,
@@ -303,7 +308,22 @@ impl App {
             self.handle(input);
         }
         if !self.paused {
-            self.days = (self.days + dt * WARPS[self.warp].0 / 86_400.0).clamp(FIRST_DAY, LAST_DAY);
+            let rate = WARPS[self.warp].0 * if self.reverse { -1.0 } else { 1.0 };
+            let days = self.days + dt * rate / 86_400.0;
+            self.days = days.clamp(FIRST_DAY, LAST_DAY);
+            // The orbital elements cover 1800 to 2050. At either end the
+            // clock stops and says so, rather than standing still under a
+            // readout that still claims a year per second.
+            if days != self.days {
+                self.paused = true;
+                self.ui.set_paused(true);
+                let text = if days > LAST_DAY {
+                    "Time has reached the end of the orbital data (31 December 2050) and stopped. Press T for the present, or Reverse to run it back."
+                } else {
+                    "Time has reached the start of the orbital data (1 January 1800) and stopped. Press T for the present, or Reverse to run it forwards again."
+                };
+                self.ui.toast(text, now_ms);
+            }
         }
         self.sim.update(self.days);
         self.move_camera(dt);
@@ -427,6 +447,7 @@ impl App {
             " " => Action::Pause,
             "," => Action::Slower,
             "." => Action::Faster,
+            "b" => Action::Reverse,
             "t" => Action::Now,
             "o" => Action::Orbits,
             "l" => Action::Labels,
@@ -496,9 +517,19 @@ impl App {
                 }
                 self.warp = if action == Action::Faster { (self.warp + 1).min(WARPS.len() - 1) } else { self.warp.saturating_sub(1) };
             }
+            Action::Reverse => {
+                self.reverse = !self.reverse;
+                self.ui.set_reverse(self.reverse);
+                if self.paused {
+                    self.paused = false;
+                    self.ui.set_paused(false);
+                }
+            }
             Action::Now => {
                 self.days = astro::days_from_unix_ms(js_sys::Date::now()).clamp(FIRST_DAY, LAST_DAY);
                 self.warp = DEFAULT_WARP;
+                self.reverse = false;
+                self.ui.set_reverse(false);
                 self.ui.toast("Back to the present moment.", self.now_ms);
             }
             Action::Orbits => {
@@ -952,7 +983,11 @@ impl App {
     fn update_hud(&mut self) {
         let (y, m, d, hh, mm) = astro::civil_from_days(self.days);
         let date = format!("{d} {} {y}, {hh:02}:{mm:02} UTC", MONTHS[(m - 1) as usize]);
-        let warp = if self.paused { "Time paused".to_string() } else { WARPS[self.warp].1.to_string() };
+        let warp = match (self.paused, self.reverse) {
+            (true, _) => "Time paused".to_string(),
+            (false, true) => format!("{} backwards", WARPS[self.warp].1),
+            (false, false) => WARPS[self.warp].1.to_string(),
+        };
         let r = Sim::au_from_sun(self.cam.pos);
         let where_ = format!("{} from the Sun · sunlight here is {} old", fmt_au(r), fmt_duration(r * astro::LIGHT_SECONDS_PER_AU));
         let near = match self.mode {

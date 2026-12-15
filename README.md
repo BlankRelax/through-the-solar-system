@@ -20,8 +20,9 @@ Written in Rust, compiled to WebAssembly, drawn with WebGL2.
   Mimas, Enceladus, Titan, Miranda, Triton and Charon; Ceres, Vesta, Pluto, Haumea, Makemake, Eris,
   Arrokoth and Sedna; Halley's Comet; Voyager 1, Voyager 2 and New Horizons; the asteroid belt, the
   Kuiper belt, the heliosphere and the Oort cloud; and the hypothetical Planet Nine.
-- **Real positions.** Planets are placed for the current date (or any date from 1800 to 2050,
-  using the time controls) from NASA/JPL's approximate planetary elements, and smaller bodies from
+- **Real positions.** Planets are placed for the current date (or any date from 1800 to 2050, by
+  running time forwards or backwards with the time controls; at either end of that range the clock
+  stops and says so) from NASA/JPL's approximate planetary elements, and smaller bodies from
   published orbital elements. Earth and the Moon turn to show the right face to the Sun; the Moon's
   position, and so its phase, is right to about a third of a degree, and its distance from Earth to
   within about 1,000 km. Planets' axes and spins follow the IAU rotation models.
@@ -61,6 +62,7 @@ the real ones.
 | Home or 0 | Back to the overview above the planets |
 | Space | Pause or resume time |
 | , and . | Slow time down or speed it up |
+| B | Run time backwards, or forwards again |
 | T | Back to the present moment |
 | O, L, J, H or ? | Orbits, labels, journal, help |
 | Esc | Close a panel, or stop and fly freely |
