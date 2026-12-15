@@ -66,6 +66,10 @@ float height(vec3 p) {
     if (e < 1.5) h += (e < 1.0 ? (e * e - 1.0) * 0.3 : 0.0) + exp(-pow((e - 1.0) * 5.0, 2.0)) * 0.12;
   }
   if (u_feature == 14) return 0.0;
+  if (u_feature == 15) {  // Iapetus: the equatorial ridge, across the dark leading hemisphere
+    float lat = degrees(asin(clamp(p.y, -1.0, 1.0)));
+    h += exp(-pow(lat / 1.3, 2.0)) * smoothstep(2.3, 1.8, angle(p, dirAt(0.0, 270.0))) * 0.45;
+  }
   return h + fbm(p * 4.0 + u_seed) * 0.08;
 }
 
@@ -135,6 +139,12 @@ vec3 surface(vec3 p, float h) {
     float region = cellDist(p * 1.3 + u_seed);
     float stripes = 0.5 + 0.5 * sin(region * 60.0);
     col = mix(col, mix(vec3(0.42), vec3(0.8), stripes), smoothstep(0.55, 0.45, region));
+  } else if (u_feature == 15) {  // Iapetus: coal-dark leading hemisphere (Cassini Regio), bright ice elsewhere
+    // The dark region is widest at the equator and stops short of the poles.
+    float reach = 1.8 - 0.95 * abs(lat);
+    float dark = smoothstep(0.12, -0.12, angle(p, dirAt(0.0, 270.0)) - reach + 0.18 * n);
+    vec3 ice = mix(vec3(0.62, 0.6, 0.57), vec3(0.82, 0.81, 0.78), smoothstep(-0.3, 0.3, n + 0.3 * n2));
+    col = mix(ice, vec3(0.1, 0.075, 0.055), dark);
   }
   return col * (1.0 + h * 0.8);
 }

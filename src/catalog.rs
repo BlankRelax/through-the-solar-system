@@ -253,6 +253,7 @@ pub mod feature {
     pub const MIRANDA: i32 = 13;
     /// Spacecraft: smooth painted surfaces, no terrain.
     pub const SPACECRAFT: i32 = 14;
+    pub const IAPETUS: i32 = 15;
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -1140,6 +1141,47 @@ pub static BODIES: &[Body] = &[
             idea(Speculative, "Could life use liquid methane instead of water? Chemists have proposed exotic cell membranes that could work in Titan's seas, but whether such chemistry is possible is unknown."),
         ],
         missions: &["Voyager 1 (NASA, 1980)", "Cassini–Huygens (NASA/ESA/ASI, 2004–2017)", "Dragonfly (NASA, arriving 2034)"],
+    },
+    Body {
+        id: "iapetus",
+        name: "Iapetus",
+        kind: Kind::Moon,
+        parent: Some("saturn"),
+        tagline: "Saturn's two-faced moon: one side as dark as coal, the other bright ice, with a ridge of mountains round its waist.",
+        radius_km: 734.5,
+        // Phase from JPL Horizons at J2000; the orbit is 15.5° to Saturn's equator.
+        motion: Motion::Moon { a_km: 3_560_850.0, period_days: 79.330_2, phase: 48.0, incl: 15.47 },
+        spin: Spin::Locked,
+        look: Look {
+            feature: feature::IAPETUS,
+            color: [0.8, 0.79, 0.76],
+            color2: [0.62, 0.6, 0.57],
+            craters: 0.7,
+            shape: [1.0, 0.955, 1.0],
+            dot: [0.85, 0.8, 0.72],
+            ..Look::ROCK
+        },
+        stats: &[
+            ("Mean radius", "about 735 km (746 × 746 × 712 km)"),
+            ("Distance from Saturn", "3,560,850 km"),
+            ("Orbit", "79.3 days, tilted 15° to Saturn's equator"),
+            ("Reflectivity", "3–5% on the dark side, 50–60% on the bright"),
+            ("Equatorial ridge", "up to 20 km high, about 1,300 km long"),
+            ("Discovered", "25 October 1671, Giovanni Cassini"),
+        ],
+        facts: &[
+            fact("Iapetus's leading hemisphere is as dark as coal, reflecting only 3–5% of the sunlight that falls on it, while the trailing hemisphere is bright ice that reflects 50–60%.", NASA),
+            fact("A ridge of mountains up to 20 km high runs almost exactly along the equator for some 1,300 km across the dark hemisphere, giving the moon a walnut shape; Cassini saw it clearly for the first time on its flyby of New Year's Eve 2004.", JPL),
+            fact("Cassini made its only close flyby on 10 September 2007, passing about 1,640 km above the surface.", CASSINI),
+            fact("It orbits 3.56 million km from Saturn, nearly three times as far as Titan, once every 79 days, on an orbit tilted about 15° to Saturn's equator; Saturn has locked its spin so that one face always points at the planet.", NASA_FACTS),
+            fact("In 2009 NASA's Spitzer telescope found a vast, faint ring of dust around Saturn, starting about 6 million km from the planet and tilted 27° to the main rings, fed by the dark outer moon Phoebe; dust drifting inward from it strikes Iapetus's leading face.", "NASA Spitzer Space Telescope"),
+            fact("Giovanni Cassini discovered Iapetus on 25 October 1671; Voyager 1 and 2 photographed it in 1980 and 1981.", NASA),
+        ],
+        ideas: &[
+            cited(Leading, "Why two faces? Dark dust from the Phoebe ring falling on the leading side warms in sunlight to around −145 °C, enough for ice there to evaporate slowly over billions of years and recondense on the colder bright side and at the poles — so dark areas grow darker and bright ones brighter, a runaway that Cassini's temperature maps support.", "Spencer & Denk, Science (2010)"),
+            cited(Debated, "Why the ridge, and why only on the equator? Its bulge is that of a body spinning once every 16 hours, not once in 79 days, so Iapetus may have frozen stiff while still spinning fast and the ridge may date from then; a rival idea is that Iapetus once had a small moon of its own, torn into a ring that rained down on the equator.", "Dombard et al., Journal of Geophysical Research (2012)"),
+        ],
+        missions: &["Voyager 1 & 2 (NASA, 1980–81)", "Cassini (NASA/ESA/ASI, flyby 2007)"],
     },
     // --------------------------------------------------------------- Uranus
     Body {

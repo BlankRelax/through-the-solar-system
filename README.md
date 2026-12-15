@@ -16,8 +16,8 @@ Written in Rust, compiled to WebAssembly, drawn with WebGL2.
 
 ## What is in it
 
-- **41 objects**: the Sun; the eight planets; the Moon, Phobos, Deimos, the four Galilean moons,
-  Mimas, Enceladus, Titan, Miranda, Triton and Charon; Ceres, Vesta, Pluto, Haumea, Makemake, Eris,
+- **42 objects**: the Sun; the eight planets; the Moon, Phobos, Deimos, the four Galilean moons,
+  Mimas, Enceladus, Titan, Iapetus, Miranda, Triton and Charon; Ceres, Vesta, Pluto, Haumea, Makemake, Eris,
   Arrokoth, Quaoar and Sedna; Halley's Comet and the interstellar comet 3I/ATLAS; Voyager 1,
   Voyager 2 and New Horizons; the asteroid belt, the Kuiper belt, the heliosphere and the Oort
   cloud; and the hypothetical Planet Nine.
@@ -33,7 +33,7 @@ Written in Rust, compiled to WebAssembly, drawn with WebGL2.
   on its own orbit, with the Kirkwood gaps cleared by Jupiter.
 - **Rendering**: real texture maps for the Sun, planets and Moon; procedural surfaces for the
   other moons and dwarf planets (Io's volcanoes, Europa's cracks, Enceladus's tiger stripes,
-  Pluto's heart, Charon's red pole and more); Earth's night lights, clouds and ocean glint; ring
+  Iapetus's dark face and ridge, Pluto's heart, Charon's red pole and more); Earth's night lights, clouds and ocean glint; ring
   shadows on Saturn and Saturn's shadow on its rings; eclipses cast by moons; atmospheres seen
   edge-on; the tails of Halley and 3I/ATLAS when they near the Sun; the Milky Way in its true place
   on the sky.
