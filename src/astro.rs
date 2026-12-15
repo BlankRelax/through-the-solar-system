@@ -246,6 +246,45 @@ fn point_on_orbit(a: f64, e: f64, i_deg: f64, node_deg: f64, peri_deg: f64, ea: 
     )
 }
 
+// --- the Moon -------------------------------------------------------------------
+
+/// Earth's equatorial radius, against which the Moon's parallax is measured.
+const EARTH_EQUATORIAL_RADIUS_KM: f64 = 6_378.14;
+/// General precession in ecliptic longitude, degrees per Julian century.
+const PRECESSION_DEG_PER_CENTURY: f64 = 1.396_971;
+
+/// The main periodic terms of the Moon's motion, from the Astronomical
+/// Almanac's low-precision formulae: (k, a, b) stands for k · sin (or cos)
+/// of (a + b·T) degrees, with T in Julian centuries from J2000.
+const MOON_LONGITUDE: [(f64, f64, f64); 6] = [
+    (6.29, 135.0, 477_198.87),
+    (-1.27, 259.3, -413_335.36),
+    (0.66, 235.7, 890_534.22),
+    (0.21, 269.9, 954_397.74),
+    (-0.19, 357.5, 35_999.05),
+    (-0.11, 186.5, 966_404.03),
+];
+const MOON_LATITUDE: [(f64, f64, f64); 4] =
+    [(5.13, 93.3, 483_202.02), (0.28, 228.2, 960_400.89), (-0.28, 318.3, 6_003.15), (-0.17, 217.6, -407_332.21)];
+const MOON_PARALLAX: [(f64, f64, f64); 4] =
+    [(0.0518, 135.0, 477_198.87), (0.0095, 259.3, -413_335.36), (0.0078, 235.7, 890_534.22), (0.0028, 269.9, 954_397.74)];
+
+/// The Moon as seen from Earth: its direction (a unit vector in the J2000
+/// ecliptic frame) and its distance in km. Its eccentric orbit and the
+/// Sun's pull put it up to several degrees ahead of or behind a steady
+/// motion; with the terms above it is good to about 0.3° on the sky and
+/// 0.3% in distance.
+pub fn moon_from_earth(days: f64) -> (DVec3, f64) {
+    let t = days / DAYS_PER_CENTURY;
+    let sum = |terms: &[(f64, f64, f64)], f: fn(f64) -> f64| terms.iter().map(|&(k, a, b)| k * f((a + b * t).to_radians())).sum::<f64>();
+    // The series counts longitude from the equinox of the date; the
+    // planets' elements count it from J2000's.
+    let lon = 218.32 + 481_267.881 * t + sum(&MOON_LONGITUDE, f64::sin) - PRECESSION_DEG_PER_CENTURY * t;
+    let lat = sum(&MOON_LATITUDE, f64::sin);
+    let parallax = 0.9508 + sum(&MOON_PARALLAX, f64::cos);
+    (ecliptic_dir(lon, lat), EARTH_EQUATORIAL_RADIUS_KM / parallax.to_radians().sin())
+}
+
 // --- rotation -------------------------------------------------------------------
 
 /// A body-fixed frame in render coordinates: `x` points at the prime meridian
@@ -324,6 +363,18 @@ mod tests {
                 assert!((ea - e * ea.sin() - m).abs() < 1e-9, "e={e} m={m}");
             }
         }
+    }
+
+    #[test]
+    fn moon_distance_follows_perigee_and_apogee() {
+        // The closest perigee of 2016: 356,509 km, on 14 November at 11:22 UTC.
+        let (_, km) = moon_from_earth(days_from_unix_ms(1_479_122_520_000.0));
+        assert!((km - 356_509.0).abs() < 1_500.0, "{km}");
+        // Over a year it swings between about 357,000 and 406,000 km.
+        let start = days_from_year(2025.0);
+        let year: Vec<f64> = (0..365 * 8).map(|k| moon_from_earth(start + k as f64 / 8.0).1).collect();
+        let (near, far) = year.iter().fold((f64::MAX, 0.0f64), |(lo, hi), &d| (lo.min(d), hi.max(d)));
+        assert!(near < 360_000.0 && far > 404_000.0, "{near} {far}");
     }
 
     #[test]

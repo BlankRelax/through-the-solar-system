@@ -23,7 +23,8 @@ Written in Rust, compiled to WebAssembly, drawn with WebGL2.
 - **Real positions.** Planets are placed for the current date (or any date from 1800 to 2050,
   using the time controls) from NASA/JPL's approximate planetary elements, and smaller bodies from
   published orbital elements. Earth and the Moon turn to show the right face to the Sun; the Moon's
-  phase is right to within a few degrees. Planets' axes and spins follow the IAU rotation models.
+  position, and so its phase, is right to about a third of a degree, and its distance from Earth to
+  within about 1,000 km. Planets' axes and spins follow the IAU rotation models.
 - **Live readouts**: each object's current distance from the Sun and from Earth, and how long light
   or radio signals take to cross it (Voyager 1 is almost a light-day away).
 - **Swarms**: some 57,000 asteroids, Trojans, Kuiper belt objects and Oort cloud comets, each moving
@@ -125,8 +126,8 @@ scripts/        build.mjs (the web build), check.mjs (the browser check)
 ```
 
 The simulation and catalogue are plain Rust with native unit tests (`cargo test`), which check,
-among other things, Earth's position on 1 January 2000, the date of a full Moon, and the current
-distances of Eris, Sedna, Makemake, Haumea and Halley's Comet.
+among other things, Earth's position on 1 January 2000, the times of new and full Moons at
+eclipses, and the current distances of Eris, Sedna, Makemake, Haumea and Halley's Comet.
 
 ### Adding or correcting an annotation
 

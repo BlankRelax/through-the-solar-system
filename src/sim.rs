@@ -114,20 +114,17 @@ impl Sim {
             }
             Motion::Lunar => {
                 let (_, ps, pb) = parent.unwrap();
-                let l = (218.316_5 + 13.176_396_48 * days).to_radians();
+                let (dir_ecl, km) = astro::moon_from_earth(days);
+                // The mean plane of the orbit, 5.145° to the ecliptic, its
+                // node regressing once in 18.6 years.
                 let node = (125.044_5 - 0.052_953_8 * days).to_radians();
                 let incl = 5.145_f64.to_radians();
-                let u = l - node;
-                let dir_ecl = DVec3::new(
-                    node.cos() * u.cos() - node.sin() * u.sin() * incl.cos(),
-                    node.sin() * u.cos() + node.cos() * u.sin() * incl.cos(),
-                    u.sin() * incl.sin(),
-                );
                 let n_ecl = DVec3::new(incl.sin() * node.sin(), -incl.sin() * node.cos(), incl.cos());
                 orbit_normal = astro::ecl_to_render(n_ecl);
                 let dir = astro::ecl_to_render(dir_ecl);
+                // Drawn at the mean distance, so it stays on its orbit line.
                 let d = astro::moon_display_distance(ps.radius, 384_400.0, pb.radius_km);
-                (ps.pos + dir * d, ps.au + dir_ecl * (384_400.0 / astro::AU_KM))
+                (ps.pos + dir * d, ps.au + dir_ecl * (km / astro::AU_KM))
             }
             Motion::Moon { a_km, period_days, phase, incl } => {
                 let (_, ps, pb) = parent.unwrap();
@@ -236,14 +233,29 @@ mod tests {
     }
 
     #[test]
-    fn moon_is_full_when_opposite_the_sun() {
-        // Full moon on 2025-03-14 06:55 UTC (total lunar eclipse).
-        let days = astro::days_from_unix_ms(1_741_935_300_000.0);
-        let sim = Sim::new(days);
-        let earth = sim.states[index_of("earth").unwrap()].au;
-        let moon = sim.states[index_of("moon").unwrap()].au;
-        let elongation = (moon - earth).normalize().dot(earth.normalize());
-        assert!(elongation > 0.97, "{elongation}");
+    fn moon_is_new_and_full_on_time() {
+        // New and full moons at total eclipses (UTC). At new moon the Moon's
+        // ecliptic longitude is the Sun's; at full moon it is opposite.
+        let events = [
+            (934_369_680_000.0, 0.0),     // 1999-08-11 11:08, new (solar eclipse)
+            (948_429_600_000.0, 180.0),   // 2000-01-21 04:40, full (lunar eclipse)
+            (1_503_340_200_000.0, 0.0),   // 2017-08-21 18:30, new (solar eclipse)
+            (1_667_905_320_000.0, 180.0), // 2022-11-08 11:02, full (lunar eclipse)
+            (1_712_600_460_000.0, 0.0),   // 2024-04-08 18:21, new (solar eclipse)
+            (1_741_935_300_000.0, 180.0), // 2025-03-14 06:55, full (lunar eclipse)
+            (1_772_537_880_000.0, 180.0), // 2026-03-03 11:38, full (lunar eclipse)
+        ];
+        let lon = |v: DVec3| v.y.atan2(v.x).to_degrees();
+        for (ms, phase) in events {
+            let sim = Sim::new(astro::days_from_unix_ms(ms));
+            let earth = sim.states[index_of("earth").unwrap()].au;
+            let moon = sim.states[index_of("moon").unwrap()].au - earth;
+            let off = (lon(moon) - lon(-earth) - phase + 540.0).rem_euclid(360.0) - 180.0;
+            assert!(off.abs() < 0.5, "{ms}: {off}°");
+            // An eclipse needs the Moon near a node of its orbit, on the ecliptic.
+            let lat = (moon.z / moon.length()).asin().to_degrees();
+            assert!(lat.abs() < 0.7, "{ms}: latitude {lat}°");
+        }
     }
 
     #[test]

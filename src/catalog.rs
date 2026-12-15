@@ -133,8 +133,9 @@ pub enum Motion {
         phase: f64,
         incl: f64,
     },
-    /// Earth's Moon: mean longitude and regressing node, so its phase and
-    /// position on the sky are right to within a few degrees.
+    /// Earth's Moon, with the main periodic terms of its motion (see
+    /// `astro::moon_from_earth`): its phase and position on the sky are
+    /// right to about 0.3°, and its distance to about 0.3%.
     Lunar,
     /// Heading out of the Solar System in a fixed direction (ecliptic
     /// longitude/latitude), at a steady speed.
