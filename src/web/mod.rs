@@ -45,6 +45,10 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
 
     let ui = ui::Ui::new(&doc, container.clone());
     let ctx_opts = js_sys::Object::new();
+    // The canvas is opaque: every frame starts from black, and an opaque
+    // canvas is composited without blending and does not let the host page
+    // show through the translucent orbit lines and rings.
+    js_sys::Reflect::set(&ctx_opts, &"alpha".into(), &false.into())?;
     js_sys::Reflect::set(&ctx_opts, &"antialias".into(), &true.into())?;
     js_sys::Reflect::set(&ctx_opts, &"powerPreference".into(), &"high-performance".into())?;
     let gl: WebGl2RenderingContext = match ui.canvas.get_context_with_context_options("webgl2", &ctx_opts) {

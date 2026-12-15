@@ -1,3 +1,4 @@
+in vec2 v_coord;
 in vec3 v_color;
 in float v_shape;
 in float v_logz;
@@ -8,7 +9,7 @@ out vec4 o_color;
 
 void main() {
   gl_FragDepth = log2(v_logz) * u_logF;
-  vec2 d = gl_PointCoord - 0.5;
+  vec2 d = v_coord;
   float r = length(d);
   float a;
   if (v_shape < 0.5) {

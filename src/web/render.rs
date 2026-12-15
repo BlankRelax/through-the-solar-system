@@ -169,6 +169,7 @@ impl Renderer {
         for (loc, n, off) in [(0u32, 3, 0), (1, 4, 12), (2, 1, 28)] {
             gl.enable_vertex_attrib_array(loc);
             gl.vertex_attrib_pointer_with_i32(loc, n, GL::FLOAT, false, 32, off);
+            gl.vertex_attrib_divisor(loc, 1); // one record per marker (instance)
         }
         gl.bind_vertex_array(None);
 
@@ -185,7 +186,14 @@ impl Renderer {
             c.truncate(4);
         }
 
-        let anisotropy = if gl.get_extension("EXT_texture_filter_anisotropic").ok().flatten().is_some() { 8.0 } else { 1.0 };
+        // EXT_texture_filter_anisotropic: asking for more than the GPU's
+        // MAX_TEXTURE_MAX_ANISOTROPY_EXT (0x84FF) is an error that leaves
+        // the texture isotropic, so the limit is read and kept to.
+        let anisotropy = if gl.get_extension("EXT_texture_filter_anisotropic").ok().flatten().is_some() {
+            gl.get_parameter(0x84FF).ok().and_then(|v| v.as_f64()).map_or(1.0, |m| m.min(8.0) as f32)
+        } else {
+            1.0
+        };
         let white = gl::solid_texture(&gl, [255, 255, 255, 255]);
         let black = gl::solid_texture(&gl, [0, 0, 0, 255]);
         Ok(Renderer {
@@ -613,6 +621,7 @@ impl Renderer {
             self.marker.bind(gl);
             self.marker.m4(gl, "u_viewProj", vp);
             self.marker.f1(gl, "u_logF", logf);
+            self.marker.f2(gl, "u_viewport", w as f32, h as f32);
             gl.bind_vertex_array(Some(&self.markers_vao));
             gl.bind_buffer(GL::ARRAY_BUFFER, Some(&self.markers_buf));
             gl.buffer_data_with_array_buffer_view(
@@ -620,7 +629,7 @@ impl Renderer {
                 &js_sys::Float32Array::from(self.marker_data.as_slice()),
                 GL::DYNAMIC_DRAW,
             );
-            gl.draw_arrays(GL::POINTS, 0, (self.marker_data.len() / 8) as i32);
+            gl.draw_arrays_instanced(GL::TRIANGLE_STRIP, 0, 4, (self.marker_data.len() / 8) as i32);
         }
         gl.bind_vertex_array(None);
         gl.depth_mask(true);

@@ -195,18 +195,15 @@ void main() {
     shadow *= occlusion(v_world, L, dSun, u_occ[k]);
   }
   if (u_ring.z > 0.0) {  // the rings' shadow
+    // Where the ray to the Sun crosses the ring plane. The strip is sampled
+    // for every fragment and applied to those under the rings: a texture
+    // lookup inside a per-fragment branch has no defined mip level.
     float denom = dot(L, u_ringNormal);
-    if (abs(denom) > 1e-4) {
-      float s = dot(u_center - v_world, u_ringNormal) / denom;
-      if (s > 0.0) {
-        float r = length(v_world + L * s - u_center);
-        if (r > u_ring.x && r < u_ring.y) {
-          float t = (r - u_ring.x) / (u_ring.y - u_ring.x);
-          float a = u_ring.w > 0.5 ? texture(u_ringTex, vec2(t, 0.5)).a : 0.5;
-          shadow *= 1.0 - a * u_ring.z * 0.8;
-        }
-      }
-    }
+    float s = dot(u_center - v_world, u_ringNormal) / (abs(denom) > 1e-4 ? denom : 1e-4);
+    float r = length(v_world + L * s - u_center);
+    float t = (r - u_ring.x) / (u_ring.y - u_ring.x);
+    float a = u_ring.w > 0.5 ? texture(u_ringTex, vec2(t, 0.5)).a : 0.5;
+    if (abs(denom) > 1e-4 && s > 0.0 && t > 0.0 && t < 1.0) shadow *= 1.0 - a * u_ring.z * 0.8;
   }
 
   float ndl = dot(N, L);
