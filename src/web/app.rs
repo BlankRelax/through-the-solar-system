@@ -26,6 +26,24 @@ const WARPS: [(f64, &str); 8] = [
     (31_557_600.0, "1 year per second"),
 ];
 const DEFAULT_WARP: usize = 2;
+/// The keys held to fly, by position (`KeyboardEvent.code`), so the cluster
+/// is the same whatever the keyboard's layout; see `move_camera`.
+const FLIGHT_KEYS: [&str; 14] = [
+    "KeyW",
+    "KeyA",
+    "KeyS",
+    "KeyD",
+    "KeyR",
+    "KeyF",
+    "KeyQ",
+    "KeyE",
+    "ShiftLeft",
+    "ShiftRight",
+    "ArrowUp",
+    "ArrowDown",
+    "ArrowLeft",
+    "ArrowRight",
+];
 const JOURNAL_KEY: &str = "tss-journal-v1";
 const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /// Where the flight starts, and the Home view: above the inner Solar System.
@@ -86,12 +104,35 @@ impl Action {
 
 pub enum Input {
     Action(Action),
-    Down { id: i32, x: f64, y: f64 },
-    Move { id: i32, x: f64, y: f64 },
-    Up { id: i32, x: f64, y: f64 },
-    Wheel { dy: f64 },
-    DoubleClick { x: f64, y: f64 },
-    Key { code: String, down: bool },
+    Down {
+        id: i32,
+        x: f64,
+        y: f64,
+    },
+    Move {
+        id: i32,
+        x: f64,
+        y: f64,
+    },
+    Up {
+        id: i32,
+        x: f64,
+        y: f64,
+    },
+    Wheel {
+        dy: f64,
+    },
+    DoubleClick {
+        x: f64,
+        y: f64,
+    },
+    /// `key` is the key's meaning on the user's layout (`KeyboardEvent.key`),
+    /// `code` its physical position (`KeyboardEvent.code`).
+    Key {
+        key: String,
+        code: String,
+        down: bool,
+    },
     Blur,
 }
 
@@ -127,6 +168,7 @@ pub struct App {
     days: f64,
     warp: usize,
     paused: bool,
+    /// Keys held down, by position (`KeyboardEvent.code`).
     keys: HashSet<String>,
     pointers: Vec<(i32, f64, f64)>,
     press: Option<(f64, f64, f64)>,
@@ -325,11 +367,15 @@ impl App {
                     self.act(Action::Fly(i));
                 }
             }
-            Input::Key { code, down } => {
+            Input::Key { key, code, down } => {
+                // Held keys are tracked by position, so a key is released by
+                // the same entry whatever Shift did to its meaning meanwhile.
+                // A flight key only flies: on a Dvorak keyboard the W key
+                // is marked "," and the R key "P", and flying has no button
+                // to fall back on, whereas every shortcut has.
                 if down {
-                    let fresh = self.keys.insert(code.clone());
-                    if fresh {
-                        self.key_press(&code);
+                    if self.keys.insert(code.clone()) && !FLIGHT_KEYS.contains(&code.as_str()) {
+                        self.key_press(&key);
                     }
                 } else {
                     self.keys.remove(&code);
@@ -353,24 +399,27 @@ impl App {
         Some(((ax - bx).powi(2) + (ay - by).powi(2)).sqrt().max(1.0))
     }
 
-    fn key_press(&mut self, code: &str) {
-        let action = match code {
-            "Space" => Action::Pause,
-            "Comma" => Action::Slower,
-            "Period" => Action::Faster,
-            "KeyT" => Action::Now,
-            "KeyO" => Action::Orbits,
-            "KeyL" => Action::Labels,
-            "KeyJ" => Action::Journal,
-            "KeyH" | "Slash" => Action::Help,
-            "BracketRight" | "KeyN" => Action::Next,
-            "BracketLeft" | "KeyP" => Action::Prev,
-            "Home" | "Digit0" => Action::Home,
-            "KeyG" | "Enter" | "NumpadEnter" => match self.selected {
+    /// The one-shot shortcuts, by what the key means on the user's layout
+    /// (so T is the key marked T on a Dvorak or AZERTY keyboard too); the
+    /// flight keys that are held go by position, in `move_camera`.
+    fn key_press(&mut self, key: &str) {
+        let action = match key.to_ascii_lowercase().as_str() {
+            " " => Action::Pause,
+            "," => Action::Slower,
+            "." => Action::Faster,
+            "t" => Action::Now,
+            "o" => Action::Orbits,
+            "l" => Action::Labels,
+            "j" => Action::Journal,
+            "h" | "/" | "?" => Action::Help,
+            "]" | "n" => Action::Next,
+            "[" | "p" => Action::Prev,
+            "home" | "0" => Action::Home,
+            "g" | "enter" => match self.selected {
                 Some(i) => Action::Fly(i),
                 None => return,
             },
-            "Escape" => {
+            "escape" => {
                 if self.ui.help_open() || self.ui.journal_open() {
                     Action::CloseOverlay
                 } else if self.ui.intro_open() {

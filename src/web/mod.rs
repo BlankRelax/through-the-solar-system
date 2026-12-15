@@ -102,8 +102,9 @@ pub fn stop(container: HtmlElement) {
     retire(|game| game.root.is_same_node(Some(container.as_ref())));
 }
 
-/// Keys the game uses; their default (scrolling the page) is suppressed.
-const GAME_KEYS: [&str; 6] = ["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Slash"];
+/// Keys (`KeyboardEvent.key`) the game uses whose default, scrolling the
+/// page or opening the browser's quick find, is suppressed.
+const GAME_KEYS: [&str; 7] = [" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "/", "?"];
 
 /// Starts the game inside `container`. `options` may set `assets` (the
 /// folder holding the texture maps, default `textures/`) and `textures` (a
@@ -196,23 +197,27 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
     for (kind, down) in [("keydown", true), ("keyup", false)] {
         let q = queue.clone();
         listen(&mut listeners, &root, kind, false, move |e: KeyboardEvent| {
-            let code = e.code();
-            // Shortcuts with Ctrl, Alt or Meta are the browser's, and buttons
-            // respond to Enter and Space themselves.
+            // `key` is what the key means on the user's layout, for the
+            // shortcuts; `code` is its position, for the flight keys.
+            let (key, code) = (e.key(), e.code());
+            // Shortcuts with Ctrl, Alt or Meta are the browser's (Ctrl with
+            // Alt together is AltGr, which types [ and ] on many European
+            // layouts), and buttons respond to Enter and Space themselves.
+            let alt_gr = e.ctrl_key() && e.alt_key();
             let on_button =
                 e.target().and_then(|t| t.dyn_into::<Element>().ok()).is_some_and(|t| t.tag_name() == "BUTTON" || t.tag_name() == "A");
-            if e.ctrl_key() || e.meta_key() || e.alt_key() || (on_button && (code == "Enter" || code == "Space" || code == "NumpadEnter")) {
+            if ((e.ctrl_key() || e.alt_key()) && !alt_gr) || e.meta_key() || (on_button && (key == "Enter" || key == " ")) {
                 // Still note the release: a key let go while Ctrl is held
                 // would otherwise stay held and keep the camera flying.
                 if !down {
-                    q.borrow_mut().push_back(Input::Key { code, down });
+                    q.borrow_mut().push_back(Input::Key { key, code, down });
                 }
                 return;
             }
-            if GAME_KEYS.contains(&code.as_str()) {
+            if GAME_KEYS.contains(&key.as_str()) {
                 e.prevent_default();
             }
-            q.borrow_mut().push_back(Input::Key { code, down });
+            q.borrow_mut().push_back(Input::Key { key, code, down });
         });
     }
     let q = queue.clone();
