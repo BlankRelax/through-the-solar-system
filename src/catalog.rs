@@ -98,6 +98,8 @@ pub struct Fact {
 pub struct Idea {
     pub status: Status,
     pub text: &'static str,
+    /// The study an idea rests on, when it rests on one in particular.
+    pub source: Option<&'static str>,
 }
 
 const fn fact(text: &'static str, source: &'static str) -> Fact {
@@ -105,7 +107,11 @@ const fn fact(text: &'static str, source: &'static str) -> Fact {
 }
 
 const fn idea(status: Status, text: &'static str) -> Idea {
-    Idea { status, text }
+    Idea { status, text, source: None }
+}
+
+const fn cited(status: Status, text: &'static str, source: &'static str) -> Idea {
+    Idea { status, text, source: Some(source) }
 }
 
 use Status::*;
@@ -487,7 +493,7 @@ pub static BODIES: &[Body] = &[
             fact("After the Moon it is the brightest natural object in the night sky.", NASA),
         ],
         ideas: &[
-            idea(Supported, "Venus is volcanically active today. Comparing Magellan radar images taken months apart, researchers in 2023 found a volcanic vent near Maat Mons that changed shape and grew — the strongest evidence yet of a current eruption. In 2024 a second team found what look like fresh lava flows at Sif Mons and in Niobe Planitia in the same 1990–92 radar data."),
+            cited(Supported, "Venus is volcanically active today. Comparing Magellan radar images taken months apart, researchers in 2023 found a volcanic vent near Maat Mons that changed shape and grew — the strongest evidence yet of a current eruption. In 2024 a second team found what look like fresh lava flows at Sif Mons and in Niobe Planitia in the same 1990–92 radar data.", "Herrick & Hensley, Science (2023); Sulcanese et al., Nature Astronomy (2024)"),
             idea(Debated, "Did Venus once have oceans? Some climate models allow liquid water for billions of years; others suggest the young planet was always too hot for water to rain out. NASA's DAVINCI and VERITAS missions, whose funding has been contested since 2025, and ESA's EnVision, due to launch in 2031, aim to find out."),
             idea(Disputed, "In 2020 astronomers reported phosphine gas in the clouds, a possible sign of life. Later analyses disputed the detection and its interpretation, and it remains unconfirmed."),
             idea(Open, "Why does Venus spin backwards? A giant impact, or slow tidal and atmospheric forces that flipped or reversed its spin, have both been proposed."),
@@ -614,8 +620,8 @@ pub static BODIES: &[Body] = &[
             fact("MAVEN measured the solar wind stripping gas from the upper atmosphere, a process thought to have turned a thicker early atmosphere into today's thin one. The orbiter fell silent in December 2025 and NASA ended its mission in June 2026.", "NASA MAVEN mission"),
         ],
         ideas: &[
-            idea(Open, "Was there ever life on Mars? In 2025 NASA reported that a rock Perseverance sampled in 2024 ('Cheyava Falls') carries features that could be a biosignature. Non-biological explanations have not been ruled out, and confirming it would likely require bringing the sample to Earth."),
-            idea(Debated, "Is there liquid water underground today? Radar under the south polar cap shows bright reflections first read as briny lakes, which others attribute to clays or other materials; InSight's seismic data have been interpreted as water-soaked rock 11–20 km deep."),
+            cited(Open, "Was there ever life on Mars? In 2025 NASA reported that a rock Perseverance sampled in 2024 ('Cheyava Falls') carries features that could be a biosignature. Non-biological explanations have not been ruled out, and confirming it would likely require bringing the sample to Earth.", "Hurowitz et al., Nature (2025)"),
+            cited(Debated, "Is there liquid water underground today? Radar under the south polar cap shows bright reflections first read as briny lakes, which others attribute to clays or other materials; a 2024 analysis of InSight's seismic data interpreted it as water-soaked rock 11–20 km deep.", "Wright et al., PNAS (2024)"),
             idea(Open, "The methane puzzle: Curiosity measures methane rising and falling with the seasons in Gale crater, while the ExoMars Trace Gas Orbiter finds almost none higher in the atmosphere."),
             idea(Debated, "Did an ocean once fill the northern lowlands? Possible ancient shorelines and tsunami deposits support it; others think the features have different origins."),
         ],
@@ -867,7 +873,7 @@ pub static BODIES: &[Body] = &[
             fact("Io has no impact craters visible: eruptions resurface it faster than craters can build up.", NASA),
             fact("Volcanic gas escaping Io fills a doughnut of charged particles (the Io plasma torus) around Jupiter.", NASA),
         ],
-        ideas: &[idea(Debated, "Is there a global magma ocean just under the crust? Galileo's magnetic data were read that way in 2011, but Juno's precise gravity measurements, published in 2024, argue against a shallow magma ocean and favour a mostly solid mantle.")],
+        ideas: &[cited(Debated, "Is there a global magma ocean just under the crust? Galileo's magnetic data were read that way in 2011, but Juno's precise gravity measurements, published in 2024, argue against a shallow magma ocean and favour a mostly solid mantle.", "Park et al., Nature (2024)")],
         missions: &["Voyager 1 discovered active volcanism (1979)", "Galileo (NASA, 1995–2003)", "Juno close flybys (NASA, 2023–2024)"],
     },
     Body {
@@ -904,7 +910,7 @@ pub static BODIES: &[Body] = &[
         ideas: &[
             idea(Open, "Could Europa's ocean support life? It probably has water, chemical energy and the right elements; nobody knows whether life ever started there."),
             idea(Disputed, "Water plumes: Hubble saw possible plumes in 2012 and 2016, and Galileo data were later reinterpreted as passing through one, but repeated searches have not confirmed them."),
-            idea(Debated, "How thick is the ice? Estimates run from a few kilometres to over 25 km, which matters for whether ocean material can reach the surface. A 2024 study of how its largest impact basins formed argues for a shell at least 20 km thick."),
+            cited(Debated, "How thick is the ice? Estimates run from a few kilometres to over 25 km, which matters for whether ocean material can reach the surface. A 2024 study of how its largest impact basins formed argues for a shell at least 20 km thick.", "Wakita et al., Science Advances (2024)"),
         ],
         missions: &["Galileo (NASA, 1995–2003)", "Juno flyby (NASA, 2022)", "Europa Clipper (NASA, arriving 2030)", "JUICE flybys (ESA, 2030s)"],
     },
@@ -1019,7 +1025,7 @@ pub static BODIES: &[Body] = &[
         ],
         ideas: &[
             idea(Debated, "How old are the rings? Cassini found them so clean of dust that they might be only a few hundred million years old; more recent studies argue that old rings could also stay clean."),
-            idea(Speculative, "The rings may be the remains of a destroyed moon. One 2022 model ('Chrysalis') proposes that a lost moon both made the rings and explains Saturn's tilt."),
+            cited(Speculative, "The rings may be the remains of a destroyed moon. One 2022 model ('Chrysalis') proposes that a lost moon both made the rings and explains Saturn's tilt.", "Wisdom et al., Science (2022)"),
             idea(Leading, "The hexagon is a stable wave in a jet stream; similar shapes form in laboratory tanks of spinning fluid."),
         ],
         missions: &["Pioneer 11 (NASA, flyby 1979)", "Voyager 1 & 2 (NASA, flybys 1980–81)", "Cassini–Huygens (NASA/ESA/ASI, 2004–2017)", "Planned: Dragonfly to Titan (NASA, launch 2028, arrival 2034)"],
@@ -1052,7 +1058,7 @@ pub static BODIES: &[Body] = &[
             fact("Mimas's gravity clears the Cassini Division, the largest gap in Saturn's rings, through a 2:1 orbital resonance.", NASA),
             fact("Cassini's thermal maps showed a 'Pac-Man' temperature pattern on Mimas, caused by high-energy electrons hardening the surface ice.", CASSINI),
         ],
-        ideas: &[idea(Debated, "A 2024 study of Mimas's slight wobble and orbit suggests a young global ocean, perhaps only 5–15 million years old, beneath 20–30 km of ice. If confirmed, it would mean even small, inactive-looking moons can hide oceans.")],
+        ideas: &[cited(Debated, "A 2024 study of Mimas's slight wobble and orbit suggests a young global ocean, perhaps only 5–15 million years old, beneath 20–30 km of ice. If confirmed, it would mean even small, inactive-looking moons can hide oceans.", "Lainey et al., Nature (2024)")],
         missions: &["Voyager 1 (NASA, 1980)", "Cassini (closest flyby 2010)"],
     },
     Body {
@@ -1125,7 +1131,7 @@ pub static BODIES: &[Body] = &[
             fact("NASA's Dragonfly, a nuclear-powered rotorcraft, is due to launch in 2028 and arrive in 2034 to fly between sites on Titan's surface.", NASA),
         ],
         ideas: &[
-            idea(Debated, "Cassini measured Titan flexing under Saturn's tides, long read as evidence of a subsurface water ocean; a 2025 reanalysis of Cassini's radio tracking (Petricca et al., Nature) found so much tidal energy being lost inside Titan that layers of slush under a thick ice shell, with only pockets of liquid water, fit the data better."),
+            cited(Debated, "Cassini measured Titan flexing under Saturn's tides, long read as evidence of a subsurface water ocean; a 2025 reanalysis of Cassini's radio tracking found so much tidal energy being lost inside Titan that layers of slush under a thick ice shell, with only pockets of liquid water, fit the data better.", "Petricca et al., Nature (2025)"),
             idea(Speculative, "Could life use liquid methane instead of water? Chemists have proposed exotic cell membranes that could work in Titan's seas, but whether such chemistry is possible is unknown."),
         ],
         missions: &["Voyager 1 (NASA, 1980)", "Cassini–Huygens (NASA/ESA/ASI, 2004–2017)", "Dragonfly (NASA, arriving 2034)"],
@@ -1171,8 +1177,8 @@ pub static BODIES: &[Body] = &[
         ],
         ideas: &[
             idea(Leading, "What knocked Uranus over? The leading idea is one or more giant collisions with Earth-sized bodies during its formation; an alternative involves slow gravitational interactions with a former large moon."),
-            idea(Supported, "Voyager 2 may have seen Uranus at an unusual moment: a 2024 reanalysis found the solar wind was strongly compressed during the flyby, distorting the magnetosphere we measured."),
-            idea(Open, "Why does Uranus give off so little internal heat? Voyager 2 found almost none; two 2025 analyses of decades of observations found a small excess, about 12–15% more energy out than in, where Neptune gives off more than twice what it receives. A layered interior that traps heat, or a giant impact that drained it early, are the main explanations."),
+            cited(Supported, "Voyager 2 may have seen Uranus at an unusual moment: a 2024 reanalysis found the solar wind was strongly compressed during the flyby, distorting the magnetosphere we measured.", "Jasinski et al., Nature Astronomy (2024)"),
+            cited(Open, "Why does Uranus give off so little internal heat? Voyager 2 found almost none; two 2025 analyses of decades of observations found a small excess, about 12–15% more energy out than in, where Neptune gives off more than twice what it receives. A layered interior that traps heat, or a giant impact that drained it early, are the main explanations.", "Wang et al., Geophysical Research Letters (2025); Irwin et al., MNRAS (2025)"),
         ],
         missions: &["Voyager 2 (NASA, flyby January 1986)", "Proposed: Uranus Orbiter and Probe — top flagship priority of the 2022 U.S. planetary science decadal survey"],
     },
@@ -1206,7 +1212,7 @@ pub static BODIES: &[Body] = &[
         ],
         ideas: &[
             idea(Debated, "The coronae may have formed as warm ice rose from within, driven by tidal heating when Miranda's orbit was more eccentric. An older idea — that Miranda was smashed apart and reassembled — is now less favoured."),
-            idea(Speculative, "A 2024 study modelling Miranda's surface features suggested it may have had a liquid ocean beneath its crust in the recent geological past, and might still retain part of it."),
+            cited(Speculative, "A 2024 study modelling Miranda's surface features suggested it may have had a liquid ocean beneath its crust in the recent geological past, and might still retain part of it.", "Strom et al., Planetary Science Journal (2024)"),
         ],
         missions: &["Voyager 2 (NASA, 1986)"],
     },
@@ -1511,7 +1517,7 @@ pub static BODIES: &[Body] = &[
             fact("In 2025 the James Webb Space Telescope detected methane gas at Makemake — only the second trans-Neptunian object after Pluto known to give off gas — though whether it comes from a thin atmosphere or from plumes is not known.", "NASA / ESA / CSA JWST"),
         ],
         ideas: &[
-            idea(Supported, "Its methane may be freshly made inside it. JWST measurements of hydrogen and carbon isotopes in the surface methane (2024) point to methane produced by hot chemistry in a warm rocky core, above about 150 °C, and brought up since, rather than left over from the Solar System's birth."),
+            cited(Supported, "Its methane may be freshly made inside it. JWST measurements of hydrogen and carbon isotopes in the surface methane (2024) point to methane produced by hot chemistry in a warm rocky core, above about 150 °C, and brought up since, rather than left over from the Solar System's birth.", "Glein et al., Icarus (2024)"),
             idea(Open, "Makemake may have localised, temporary atmosphere or activity; how volatile ices move around on its surface is still being studied."),
         ],
         missions: &["None yet: studied by telescopes"],
@@ -1548,7 +1554,7 @@ pub static BODIES: &[Body] = &[
             fact("It is named after the Greek goddess of strife and discord; its moon Dysnomia after her daughter, the spirit of lawlessness.", IAU),
         ],
         ideas: &[
-            idea(Supported, "Its methane may be freshly made inside it. JWST measurements of hydrogen and carbon isotopes in the surface methane (2024) point to methane produced by hot chemistry in a warm rocky core, above about 150 °C, and brought up since, rather than left over from the Solar System's birth."),
+            cited(Supported, "Its methane may be freshly made inside it. JWST measurements of hydrogen and carbon isotopes in the surface methane (2024) point to methane produced by hot chemistry in a warm rocky core, above about 150 °C, and brought up since, rather than left over from the Solar System's birth.", "Glein et al., Icarus (2024)"),
             idea(Open, "Eris reflects about 96% of the light that hits it. Its atmosphere may currently be frozen onto the surface as fresh frost, and might partly thaw when it swings in to 38 AU in about 250 years."),
         ],
         missions: &["None yet: studied by telescopes"],
@@ -1762,7 +1768,7 @@ pub static BODIES: &[Body] = &[
             fact("No telescope has detected Planet Nine. The Vera C. Rubin Observatory, which released its first images in 2025, is expected to find it or rule out much of where it could be.", "Rubin Observatory"),
         ],
         ideas: &[
-            idea(Debated, "Does it exist? Some surveys argue the orbital clustering is an artefact of where telescopes happened to look (observational bias), which would remove the need for a planet. The sednoid 2023 KQ14, found in 2025, follows an orbit that does not line up with the other three, which its discoverers say makes the planet less likely, or puts it farther out than proposed."),
+            cited(Debated, "Does it exist? Some surveys argue the orbital clustering is an artefact of where telescopes happened to look (observational bias), which would remove the need for a planet. The sednoid 2023 KQ14, found in 2025, follows an orbit that does not line up with the other three, which its discoverers say makes the planet less likely, or puts it farther out than proposed.", "Chen et al., Nature Astronomy (2025)"),
             idea(Speculative, "Alternatives to a planet include the combined gravity of a massive disc of small icy bodies, or even a primordial black hole of similar mass."),
             idea(Speculative, "If it exists, it might be the core of a giant planet ejected from the young Solar System, or a planet captured from another star."),
         ],
@@ -1793,7 +1799,7 @@ pub static BODIES: &[Body] = &[
         ideas: &[
             idea(Leading, "The Oort cloud exists, formed from icy planetesimals flung outward by the giant planets early in the Solar System's history. This is widely accepted, though unproven by direct observation."),
             idea(Speculative, "The Sun may have captured a large share of its Oort cloud comets from other stars in its birth cluster."),
-            idea(Speculative, "A 2025 simulation suggested the Milky Way's tide could twist the inner Oort cloud into a spiral structure about 15,000 AU long."),
+            cited(Speculative, "A 2025 simulation suggested the Milky Way's tide could twist the inner Oort cloud into a spiral structure about 15,000 AU long.", "Nesvorný et al., Astrophysical Journal (2025)"),
         ],
         missions: &["None can reach it within centuries"],
     },
@@ -1807,6 +1813,17 @@ pub fn tour() -> impl Iterator<Item = usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Whether a hypothesis rests on "a 2024 study" (or reanalysis, simulation, model)
+    /// of a particular year, which a reader should be able to look up.
+    fn leans_on_a_study(text: &str) -> bool {
+        const WORDS: [&str; 6] = ["study", "reanalysis", "analysis", "analyses", "simulation", "model"];
+        text.match_indices("20").any(|(at, _)| {
+            let rest = &text[at..];
+            let is_year = rest.get(..4).is_some_and(|y| y.chars().all(|c| c.is_ascii_digit()));
+            is_year && rest[4..].strip_prefix(' ').is_some_and(|r| WORDS.iter().any(|w| r.starts_with(w)))
+        })
+    }
 
     #[test]
     fn ids_are_unique_and_parents_come_first() {
@@ -1831,6 +1848,10 @@ mod tests {
             }
             for i in b.ideas {
                 assert!(i.text.ends_with(['.', '?']), "{}: {}", b.id, i.text);
+                if let Some(source) = i.source {
+                    assert!(!source.is_empty(), "{}: {}", b.id, i.text);
+                }
+                assert!(!leans_on_a_study(i.text) || i.source.is_some(), "{}: names a study but not its source: {}", b.id, i.text);
             }
         }
     }

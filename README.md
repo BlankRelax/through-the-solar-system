@@ -149,9 +149,10 @@ of Eris, Sedna, Makemake and Haumea.
 ### Adding or correcting an annotation
 
 Each object is one `Body` in `src/catalog.rs`. Facts are `fact(text, source)`; hypotheses are
-`idea(status, text)`, where the status is one of `Leading`, `Supported`, `Debated`, `Open`,
-`Disputed` or `Speculative`. The tests require every object to have figures, at least one fact
-with a source and at least one hypothesis.
+`idea(status, text)`, or `cited(status, text, source)` when they rest on a particular study, where
+the status is one of `Leading`, `Supported`, `Debated`, `Open`, `Disputed` or `Speculative`. The
+tests require every object to have figures, at least one fact with a source and at least one
+hypothesis, and a hypothesis that leans on "a 2024 study" to name it.
 
 ## Accuracy
 

@@ -429,6 +429,9 @@ impl Ui {
             let li = el("li", "", None);
             add(&li, &el("span", &format!("tss-badge tss-badge--{}", idea.status.css()), Some(idea.status.label())));
             add(&li, &el("p", "", Some(idea.text)));
+            if let Some(source) = idea.source {
+                add(&li, &el("p", "tss-source", Some(&format!("Source: {source}"))));
+            }
             add(&ideas, &li);
         }
         add(scroll, &ideas);
