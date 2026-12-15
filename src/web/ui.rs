@@ -6,7 +6,7 @@
 
 use crate::catalog::{Body, Kind, BODIES};
 use wasm_bindgen::JsCast;
-use web_sys::{Document, Element, HtmlCanvasElement, HtmlElement};
+use web_sys::{Document, Element, FocusOptions, HtmlCanvasElement, HtmlElement};
 
 const TEMPLATE: &str = r#"
 <canvas class="tss-canvas" role="img" aria-label="A 3D view of the Solar System. Use the object labels, the panel and the controls below to explore it."></canvas>
@@ -117,6 +117,7 @@ pub struct Ui {
     orbits: HtmlElement,
     labels_button: HtmlElement,
     journal_button: HtmlElement,
+    fullscreen: HtmlElement,
     panel: HtmlElement,
     panel_scroll: HtmlElement,
     live: Option<HtmlElement>,
@@ -132,6 +133,15 @@ pub struct Ui {
 
 fn find(root: &HtmlElement, sel: &str) -> HtmlElement {
     root.query_selector(sel).ok().flatten().and_then(|e| e.dyn_into().ok()).unwrap_or_else(|| panic!("missing {sel}"))
+}
+
+/// Moves keyboard focus to `el` without scrolling it into view: the game
+/// may sit part-way down a page, and a click on it or a closed card must
+/// not make that page jump.
+pub fn focus_quietly(el: &HtmlElement) {
+    let opts = FocusOptions::new();
+    opts.set_prevent_scroll(true);
+    el.focus_with_options(&opts).ok();
 }
 
 fn set_text(el: &HtmlElement, last: &mut String, text: String) {
@@ -188,6 +198,10 @@ impl Ui {
                 button
             })
             .collect();
+        // A browser that cannot show an element full screen (Safari on an
+        // iPhone) gets no button for it.
+        let fullscreen = find(&root, "[data-action=fullscreen]");
+        fullscreen.set_hidden(!doc.fullscreen_enabled());
         Ui {
             doc: doc.clone(),
             canvas,
@@ -203,6 +217,7 @@ impl Ui {
             orbits: find(&root, "[data-action=orbits]"),
             labels_button: find(&root, "[data-action=labels]"),
             journal_button: find(&root, ".tss-journal-button"),
+            fullscreen,
             panel: find(&root, ".tss-panel"),
             panel_scroll: find(&root, ".tss-panel-scroll"),
             live: None,
@@ -232,6 +247,13 @@ impl Ui {
         self.pause.set_attribute("aria-pressed", if paused { "true" } else { "false" }).ok();
         self.pause.set_attribute("aria-label", if paused { "Resume time" } else { "Pause time" }).ok();
         self.pause.set_inner_html(if paused { "&#9654;" } else { "&#10074;&#10074;" });
+    }
+
+    /// The full-screen button says which way it will go next.
+    pub fn set_fullscreen(&self, on: bool) {
+        let text = if on { "Exit full screen" } else { "Full screen" };
+        self.fullscreen.set_attribute("aria-label", text).ok();
+        self.fullscreen.set_attribute("title", text).ok();
     }
 
     pub fn set_toggles(&self, orbits: bool, labels: bool) {

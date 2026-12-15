@@ -9,6 +9,7 @@ mod ui;
 use app::{Action, App, Input, Queue};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use ui::focus_quietly;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 use web_sys::{
@@ -165,29 +166,55 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
     let q = queue.clone();
     let focus_root = root.clone();
     listen(&mut listeners, &canvas, "pointerdown", true, move |e: PointerEvent| {
+        // Only the main button (a finger or a pen counts as one) starts a
+        // drag or a pick; a right or middle click is left alone.
+        if e.button() != 0 {
+            return;
+        }
         if let Some(t) = e.target().and_then(|t| t.dyn_into::<Element>().ok()) {
             t.set_pointer_capture(e.pointer_id()).ok();
         }
-        focus_root.focus().ok();
+        focus_quietly(&focus_root);
         q.borrow_mut().push_back(Input::Down { id: e.pointer_id(), x: e.offset_x() as f64, y: e.offset_y() as f64 });
     });
     let q = queue.clone();
     listen(&mut listeners, &canvas, "pointermove", true, move |e: PointerEvent| {
         q.borrow_mut().push_back(Input::Move { id: e.pointer_id(), x: e.offset_x() as f64, y: e.offset_y() as f64 });
     });
-    for kind in ["pointerup", "pointercancel"] {
+    let q = queue.clone();
+    listen(&mut listeners, &canvas, "pointerup", true, move |e: PointerEvent| {
+        let touch = e.pointer_type() == "touch";
+        q.borrow_mut().push_back(Input::Up { id: e.pointer_id(), x: e.offset_x() as f64, y: e.offset_y() as f64, touch });
+    });
+    // A pointer the browser takes over, or whose capture is lost, is let go
+    // without picking anything: otherwise it would stay "held", and the
+    // camera would follow bare mouse movement until the next click.
+    for kind in ["pointercancel", "lostpointercapture"] {
         let q = queue.clone();
         listen(&mut listeners, &canvas, kind, true, move |e: PointerEvent| {
-            q.borrow_mut().push_back(Input::Up { id: e.pointer_id(), x: e.offset_x() as f64, y: e.offset_y() as f64 });
+            q.borrow_mut().push_back(Input::Cancel { id: e.pointer_id() });
         });
     }
+    // No context menu over the scene: a right-click does nothing.
+    listen(&mut listeners, &canvas, "contextmenu", false, |e: Event| e.prevent_default());
     let q = queue.clone();
     listen(&mut listeners, &canvas, "dblclick", true, move |e: web_sys::MouseEvent| {
         q.borrow_mut().push_back(Input::DoubleClick { x: e.offset_x() as f64, y: e.offset_y() as f64 });
     });
+    // The wheel zooms anywhere over the game (a label, the readout) and
+    // never scrolls the page the game is embedded in; only the panel and the
+    // cards, which scroll themselves, are left to the browser.
     let q = queue.clone();
-    listen(&mut listeners, &canvas, "wheel", false, move |e: WheelEvent| {
+    listen(&mut listeners, &root, "wheel", false, move |e: WheelEvent| {
+        let target = e.target().and_then(|t| t.dyn_into::<Element>().ok());
+        let over = |sel: &str| target.as_ref().is_some_and(|t| t.closest(sel).ok().flatten().is_some());
+        if over(".tss-panel, .tss-card") {
+            return;
+        }
         e.prevent_default();
+        if over(".tss-bar, .tss-overlay") {
+            return;
+        }
         let scale = match e.delta_mode() {
             1 => 16.0,
             2 => 400.0,
@@ -249,6 +276,14 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
         if document.hidden() {
             q.borrow_mut().push_back(Input::Blur);
         }
+    });
+    // The full-screen button says which way it will go next, however the
+    // page entered or left full screen.
+    let q = queue.clone();
+    let (document, game) = (doc.clone(), root.clone());
+    listen(&mut listeners, &doc, "fullscreenchange", true, move |_: Event| {
+        let on = document.fullscreen_element().is_some_and(|e| e.is_same_node(Some(game.as_ref())));
+        q.borrow_mut().push_back(Input::Fullscreen(on));
     });
 
     let storage = window.local_storage().ok().flatten();

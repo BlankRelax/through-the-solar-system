@@ -472,6 +472,8 @@
   border-radius: 12px;
   background: var(--tss-glass-strong);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  /* a card scrolled to its end does not go on to scroll the page */
+  overscroll-behavior: contain;
   user-select: text;
   -webkit-user-select: text;
 }
@@ -695,6 +697,14 @@
   .tss .tss-toast,
   .tss .tss-label {
     transition: none;
+  }
+}
+
+/* a finger needs more label to land on than a mouse pointer does */
+@media (pointer: coarse) {
+  .tss .tss-label {
+    min-height: 28px;
+    padding: 4px 9px;
   }
 }
 

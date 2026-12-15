@@ -2,7 +2,7 @@
 //! object, autopilot), the journal and the readouts.
 
 use super::render::{Renderer, Scene};
-use super::ui::Ui;
+use super::ui::{focus_quietly, Ui};
 use crate::astro;
 use crate::camera::{look_rotation, smoothstep, Camera};
 use crate::catalog::{Kind, Motion, BODIES};
@@ -114,10 +114,18 @@ pub enum Input {
         x: f64,
         y: f64,
     },
+    /// `touch` is a finger rather than a mouse or pen, which gets a bigger
+    /// target to tap.
     Up {
         id: i32,
         x: f64,
         y: f64,
+        touch: bool,
+    },
+    /// A pointer let go without a pick: the browser took it over, or its
+    /// capture was lost.
+    Cancel {
+        id: i32,
     },
     Wheel {
         dy: f64,
@@ -134,6 +142,8 @@ pub enum Input {
         down: bool,
     },
     Blur,
+    /// The game has gone full screen (true) or come back.
+    Fullscreen(bool),
 }
 
 pub type Queue = Rc<RefCell<VecDeque<Input>>>;
@@ -348,22 +358,31 @@ impl App {
                     self.pinch = Some(now);
                 }
             }
-            Input::Up { id, x, y } => {
+            Input::Up { id, x, y, touch } => {
                 self.pointers.retain(|p| p.0 != id);
                 if self.pointers.len() < 2 {
                     self.pinch = None;
                 }
                 if let Some((_, _, t)) = self.press.take() {
                     if self.dragged < 6.0 && self.now_ms - t < 500.0 {
-                        if let Some(i) = self.pick(x, y) {
+                        if let Some(i) = self.pick(x, y, touch) {
                             self.act(Action::Select(i));
                         }
                     }
                 }
             }
+            Input::Cancel { id } => {
+                self.pointers.retain(|p| p.0 != id);
+                if self.pointers.len() < 2 {
+                    self.pinch = None;
+                }
+                if self.pointers.is_empty() {
+                    self.press = None;
+                }
+            }
             Input::Wheel { dy } => self.zoom(dy),
             Input::DoubleClick { x, y } => {
-                if let Some(i) = self.pick(x, y) {
+                if let Some(i) = self.pick(x, y, false) {
                     self.act(Action::Fly(i));
                 }
             }
@@ -387,6 +406,7 @@ impl App {
                 self.press = None;
                 self.pinch = None;
             }
+            Input::Fullscreen(on) => self.ui.set_fullscreen(on),
         }
     }
 
@@ -463,7 +483,7 @@ impl App {
             Action::Close => {
                 self.selected = None;
                 self.ui.hide_panel();
-                self.ui.root.focus().ok();
+                focus_quietly(&self.ui.root);
             }
             Action::Pause => {
                 self.paused = !self.paused;
@@ -500,8 +520,8 @@ impl App {
                 if let Some(doc) = doc {
                     if doc.fullscreen_element().is_some() {
                         doc.exit_fullscreen();
-                    } else {
-                        self.ui.root.request_fullscreen().ok();
+                    } else if self.ui.root.request_fullscreen().is_err() {
+                        self.ui.toast("Full screen is not available in this browser.", self.now_ms);
                     }
                 }
             }
@@ -531,8 +551,9 @@ impl App {
     }
 
     /// The body under a screen point: the nearest one whose disc (or, for
-    /// tiny ones, a 14 px target) contains the point.
-    fn pick(&self, x: f64, y: f64) -> Option<usize> {
+    /// tiny ones, a 14 px target, 22 px for a finger) contains the point.
+    fn pick(&self, x: f64, y: f64, touch: bool) -> Option<usize> {
+        let least = if touch { 22.0 } else { 14.0 };
         let mut best: Option<(usize, f64)> = None;
         for (i, b) in BODIES.iter().enumerate() {
             let st = &self.sim.states[i];
@@ -540,7 +561,7 @@ impl App {
                 continue;
             }
             let Some((sx, sy, depth)) = self.cam.project(st.pos - self.cam.pos, self.width, self.height) else { continue };
-            let r = (st.radius * self.cam.pixels_per_unit(depth, self.height)).max(14.0);
+            let r = (st.radius * self.cam.pixels_per_unit(depth, self.height)).max(least);
             let d = ((sx - x).powi(2) + (sy - y).powi(2)).sqrt();
             if d < r && best.is_none_or(|(_, bd)| d / r < bd) {
                 best = Some((i, d / r));

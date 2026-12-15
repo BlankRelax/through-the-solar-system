@@ -107,7 +107,8 @@ The game runs inside any element that has a size:
 ```
 
 Pages with a Content-Security-Policy need `'wasm-unsafe-eval'` in `script-src`. The game sets
-styles only through the CSSOM and loads nothing from other origins.
+styles only through the CSSOM and loads nothing from other origins. It keeps to its element: the
+keys it uses, the wheel over the scene and the focus it takes never scroll the page around it.
 
 One game runs per element. Calling `start` again on the same element replaces the game running
 there, releasing its listeners, frame loop and WebGL context first; a game whose element has been
