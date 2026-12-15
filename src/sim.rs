@@ -220,6 +220,24 @@ mod tests {
     }
 
     #[test]
+    fn voyagers_cross_the_heliopause_where_they_did() {
+        // The heliosphere's facts: Voyager 1 crossed at 121.6 AU on 25 August
+        // 2012, Voyager 2 at about 119 AU on 5 November 2018.
+        let at = |ms| Sim::new(astro::days_from_unix_ms(ms));
+        let (v1, v2, earth) = (index_of("voyager-1").unwrap(), index_of("voyager-2").unwrap(), index_of("earth").unwrap());
+        let r1 = at(1_345_852_800_000.0).states[v1].au.length();
+        let r2 = at(1_541_376_000_000.0).states[v2].au.length();
+        assert!((r1 - 121.6).abs() < 0.2 && (r2 - 119.0).abs() < 0.2, "{r1} {r2}");
+        // Voyager 1 passed one light-day from Earth in November 2026.
+        let light_days = |ms| {
+            let sim = at(ms);
+            (sim.states[v1].au - sim.states[earth].au).length() * astro::LIGHT_SECONDS_PER_AU / 86_400.0
+        };
+        let (nov, dec) = (light_days(1_793_491_200_000.0), light_days(1_796_083_200_000.0));
+        assert!(nov < 1.0 && dec > 1.0, "{nov} {dec}");
+    }
+
+    #[test]
     fn moons_stay_outside_their_planets_and_rings() {
         let sim = Sim::new(9000.0);
         for (i, b) in BODIES.iter().enumerate() {

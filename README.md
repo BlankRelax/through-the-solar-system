@@ -26,7 +26,7 @@ Written in Rust, compiled to WebAssembly, drawn with WebGL2.
   position, and so its phase, is right to about a third of a degree, and its distance from Earth to
   within about 1,000 km. Planets' axes and spins follow the IAU rotation models.
 - **Live readouts**: each object's current distance from the Sun and from Earth, and how long light
-  or radio signals take to cross it (Voyager 1 is almost a light-day away).
+  or radio signals take to cross it (Voyager 1 is now a light-day away).
 - **Swarms**: some 57,000 asteroids, Trojans, Kuiper belt objects and Oort cloud comets, each moving
   on its own orbit, with the Kirkwood gaps cleared by Jupiter.
 - **Rendering**: real texture maps for the Sun, planets and Moon; procedural surfaces for the

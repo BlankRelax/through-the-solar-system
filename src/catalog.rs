@@ -1593,7 +1593,7 @@ pub static BODIES: &[Body] = &[
         parent: Some("sun"),
         tagline: "The only spacecraft to have visited Uranus and Neptune.",
         radius_km: 30.0,
-        motion: Motion::Probe { lon: 290.0, lat: -38.0, au_2025: 138.0, au_per_year: 3.25, launched: 1977.63 },
+        motion: Motion::Probe { lon: 290.0, lat: -38.0, au_2025: 139.0, au_per_year: 3.25, launched: 1977.63 },
         spin: Spin::FaceSun,
         look: Look::VOYAGER,
         stats: &[
@@ -1647,7 +1647,7 @@ pub static BODIES: &[Body] = &[
         parent: Some("sun"),
         tagline: "The most distant human-made object, travelling through interstellar space.",
         radius_km: 30.0,
-        motion: Motion::Probe { lon: 256.0, lat: 35.0, au_2025: 165.0, au_per_year: 3.57, launched: 1977.68 },
+        motion: Motion::Probe { lon: 256.0, lat: 35.0, au_2025: 165.7, au_per_year: 3.57, launched: 1977.68 },
         spin: Spin::FaceSun,
         look: Look::VOYAGER,
         stats: &[
@@ -1657,7 +1657,7 @@ pub static BODIES: &[Body] = &[
             ("Entered interstellar space", "25 August 2012"),
         ],
         facts: &[
-            fact("Voyager 1 is the most distant human-made object; radio signals take nearly a day to reach it. It is expected to be one light-day from Earth around November 2026.", VOYAGER),
+            fact("Voyager 1 is the most distant human-made object. In November 2026 it passed one light-day from Earth: radio signals now take a full day to reach it.", VOYAGER),
             fact("It was the first spacecraft to enter interstellar space, crossing the heliopause on 25 August 2012.", VOYAGER),
             fact("On 14 February 1990 it turned around and photographed Earth from about 6 billion km away: the 'Pale Blue Dot'.", JPL),
             fact("It carries the Golden Record, with greetings in 55 languages, music and sounds of Earth.", VOYAGER),
