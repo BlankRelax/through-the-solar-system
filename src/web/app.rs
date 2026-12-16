@@ -852,7 +852,15 @@ impl App {
         if self.ui.intro_open() {
             return;
         }
-        let cam_au = Sim::au_from_sun(self.cam.pos);
+        // Where you stand, without the step back that keeps a visited
+        // object clear of an open panel: that depends on the screen, and on
+        // a phone it took a visitor to the Sun out into the asteroid belt,
+        // and one to the heliosphere out into the Oort cloud.
+        let at = match self.mode {
+            Mode::Orbit { target, offset, .. } => self.sim.states[target].pos + offset,
+            _ => self.cam.pos,
+        };
+        let au = Sim::au_from_sun(at);
         // Regions count when you stop in them, not when the autopilot
         // carries you through on the way somewhere else.
         let passing = matches!(self.mode, Mode::Travel(_));
@@ -861,12 +869,12 @@ impl App {
                 continue;
             }
             let near = match b.id {
-                "asteroid-belt" => (2.1..3.3).contains(&cam_au),
-                "kuiper-belt" => (30.0..50.0).contains(&cam_au),
-                "heliosphere" => cam_au > 110.0,
-                "oort-cloud" => cam_au > 2_000.0,
+                "asteroid-belt" => (2.1..3.3).contains(&au),
+                "kuiper-belt" => (30.0..50.0).contains(&au),
+                "heliosphere" => au > 110.0,
+                "oort-cloud" => au > 2_000.0,
                 _ if b.is_region() => false,
-                _ => (self.cam.pos - self.sim.states[i].pos).length() < self.sim.view_distance(i) * 2.0,
+                _ => (at - self.sim.states[i].pos).length() < self.sim.view_distance(i) * 2.0,
             };
             if near {
                 self.visit(i);
