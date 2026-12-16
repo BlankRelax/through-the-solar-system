@@ -104,6 +104,12 @@ pub fn stop(container: HtmlElement) {
     retire(|game| game.root.is_same_node(Some(container.as_ref())));
 }
 
+/// Replaces the game in `container` with a message saying why it cannot run.
+fn unsupported(container: &HtmlElement, text: &str) {
+    container.set_text_content(Some(text));
+    container.class_list().add_1("tss-unsupported").ok();
+}
+
 /// Keys (`KeyboardEvent.key`) the game uses whose default, scrolling the
 /// page or opening the browser's quick find, is suppressed.
 const GAME_KEYS: [&str; 8] = [" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "/", "?"];
@@ -134,14 +140,31 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
     let gl: WebGl2RenderingContext = match ui.canvas.get_context_with_context_options("webgl2", &ctx_opts) {
         Ok(Some(ctx)) => ctx.dyn_into()?,
         _ => {
-            container.set_text_content(Some(
+            unsupported(
+                &container,
                 "This game needs WebGL2, which this browser or device does not provide. Try a recent version of Firefox, Chrome, Edge or Safari.",
-            ));
-            container.class_list().add_1("tss-unsupported").ok();
+            );
             return Err("WebGL2 is not available".into());
         }
     };
-    let renderer = render::Renderer::new(gl.clone()).map_err(|e| JsValue::from_str(&e))?;
+    // A shader the graphics driver rejects, or a context lost as it is made,
+    // leaves nothing to draw with: the title card's buttons would do
+    // nothing, so the game says it cannot run and gives the context back.
+    let renderer = match render::Renderer::new(gl.clone()) {
+        Ok(renderer) => renderer,
+        Err(e) => {
+            if !gl.is_context_lost() {
+                if let Ok(Some(ext)) = gl.get_extension("WEBGL_lose_context") {
+                    ext.unchecked_into::<web_sys::WebglLoseContext>().lose_context();
+                }
+            }
+            unsupported(
+                &container,
+                "The game could not set up its graphics in this browser. Reloading the page may help, or try another browser.",
+            );
+            return Err(JsValue::from_str(&e));
+        }
+    };
 
     let queue: Queue = Rc::new(RefCell::new(Default::default()));
     let canvas = ui.canvas.clone();

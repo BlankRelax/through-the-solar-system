@@ -579,7 +579,7 @@ impl Renderer {
             let thick = st.radius * (0.04 + 0.08 * (atmo[3] as f64).min(1.2));
             let shell = (st.radius + thick) as f32;
             self.halo.v3(gl, "u_center", rel(st.pos));
-            self.halo.v3(gl, "u_sun", rel(sun_for(s.sim, i)));
+            self.halo.v3(gl, "u_sun", rel(s.sim.light_source(i)));
             self.halo.m3(gl, "u_basis", basis(st));
             self.halo.v3(gl, "u_scale", Vec3::splat(shell));
             self.halo.f1(gl, "u_radius", st.radius as f32);
@@ -766,7 +766,7 @@ impl Renderer {
         pr.f1(gl, "u_time", time);
         pr.v3(gl, "u_center", center);
         pr.m3(gl, "u_basis", basis(st));
-        pr.v3(gl, "u_sun", rel(sun_for(s.sim, i)));
+        pr.v3(gl, "u_sun", rel(s.sim.light_source(i)));
         // The Sun's true angular radius from the body sets the penumbra's width.
         pr.f1(gl, "u_sunAngular", (astro::SUN_RADIUS_AU / st.au.length().max(astro::SUN_RADIUS_AU)) as f32);
         pr.f1(gl, "u_sunlight", st.sunlight as f32);
@@ -825,16 +825,4 @@ fn then(promise: &js_sys::Promise, ok: &JsValue, failed: &JsValue) {
 
 fn basis(st: &crate::sim::State) -> Mat3 {
     Mat3::from_cols(st.frame.x.as_vec3(), st.frame.y.as_vec3(), st.frame.z.as_vec3())
-}
-
-/// Where the Sun is, in display units, for lighting body `i`. A moon is
-/// drawn far closer to its planet than it really is, so from where it is
-/// drawn the Sun would lie several degrees from its true direction, and the
-/// moon's phase with it; it is lit as its planet is, from the Sun moved by
-/// the moon's offset from the planet.
-fn sun_for(sim: &Sim, i: usize) -> DVec3 {
-    match sim.parent[i] {
-        Some(p) if matches!(BODIES[i].motion, Motion::Moon { .. } | Motion::Lunar) => sim.states[i].pos - sim.states[p].pos,
-        _ => DVec3::ZERO,
-    }
 }

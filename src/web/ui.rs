@@ -325,7 +325,16 @@ impl Ui {
                     el.set_hidden(false);
                 }
             }
-            None => el.set_hidden(true),
+            None => {
+                // Hidden with keyboard focus on it, a label would drop the
+                // focus to the page body, where no key reaches the game (not
+                // even L to bring the labels back); the game keeps it.
+                let focused = self.doc.active_element().is_some_and(|a| a.is_same_node(Some(el.as_ref())));
+                el.set_hidden(true);
+                if focused {
+                    focus_quietly(&self.root);
+                }
+            }
         }
         el.class_list().toggle_with_force("is-selected", selected).ok();
         self.label_shown[i] = at;

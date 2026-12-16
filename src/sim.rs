@@ -236,6 +236,25 @@ impl Sim {
         State { pos, au, frame, radius, orbit_normal, sunlight, exists }
     }
 
+    /// Where the Sun is, in display units, as body `i` is lit. A moon is
+    /// drawn far closer to its planet than it really is, so from where it
+    /// is drawn the Sun would lie up to about 10° from its true direction,
+    /// and the moon's phase with it; it is lit as its planet is, from the
+    /// Sun moved by the moon's offset from the planet.
+    pub fn light_source(&self, i: usize) -> DVec3 {
+        match self.parent[i] {
+            Some(p) if matches!(BODIES[i].motion, Motion::Moon { .. } | Motion::Lunar) => self.states[i].pos - self.states[p].pos,
+            _ => DVec3::ZERO,
+        }
+    }
+
+    /// The direction sunlight travels at body `i`, from `light_source`
+    /// (display frame): for a moon, its planet's direction from the Sun.
+    /// None for the Sun itself.
+    pub fn light_dir(&self, i: usize) -> Option<DVec3> {
+        (self.states[i].pos - self.light_source(i)).try_normalize()
+    }
+
     /// Where the camera should end up to look at body `i`: an offset from
     /// the body (or, for regions, from the Sun).
     pub fn vantage(&self, i: usize) -> (usize, DVec3) {
@@ -245,7 +264,7 @@ impl Sim {
             return (0, astro::to_display(astro::ecliptic_dir(lon, lat) * au));
         }
         // Look at the lit side, from a little above and to one side.
-        let to_sun = (-s.pos).normalize_or(DVec3::X);
+        let to_sun = self.light_dir(i).map_or(DVec3::X, |d| -d);
         let side = to_sun.cross(DVec3::Y).normalize_or(DVec3::Z);
         let mut dir = (to_sun * 0.75 + side * 0.55 + DVec3::Y * 0.3).normalize();
         // Rings: look from the face the Sun lights, which near a ring-plane
@@ -521,6 +540,32 @@ mod tests {
         assert!(lit("moon", 1_741_935_540_000.0) < 0.1, "{}", lit("moon", 1_741_935_540_000.0));
         let io: Vec<f64> = (0..200).map(|k| Sim::new(9_000.0 + k as f64 * 0.01).states[index_of("io").unwrap()].sunlight).collect();
         assert!(io.iter().any(|&l| l < 1e-6) && io.iter().filter(|&&l| l > 0.999).count() > 150, "{io:?}");
+    }
+
+    #[test]
+    fn moons_are_lit_and_approached_by_their_planets_light() {
+        // A moon is drawn far nearer its planet than it is, so from where it
+        // is drawn the Sun lies up to about 10° from its true direction. It
+        // is lit as its planet is, and approached from that light: at the
+        // same angle to it wherever the moon is on its orbit.
+        for (i, b) in BODIES.iter().enumerate() {
+            let period = match b.motion {
+                Motion::Moon { period_days, .. } => period_days,
+                Motion::Lunar => 27.32,
+                _ => continue,
+            };
+            let angles: Vec<f64> = (0..24)
+                .map(|k| {
+                    let sim = Sim::new(9_000.0 + period * k as f64 / 24.0);
+                    let planet = sim.states[sim.parent[i].unwrap()].pos;
+                    let light = sim.light_dir(i).unwrap();
+                    assert!(light.angle_between(planet.normalize()) < 1e-9, "{} is not lit as its planet is", b.id);
+                    sim.vantage(i).1.angle_between(-light).to_degrees()
+                })
+                .collect();
+            let (lo, hi) = angles.iter().fold((f64::MAX, f64::MIN), |(lo, hi), &a| (lo.min(a), hi.max(a)));
+            assert!(hi - lo < 0.5, "{} is approached {lo:.1}° to {hi:.1}° from its light", b.id);
+        }
     }
 
     #[test]
