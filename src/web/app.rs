@@ -210,8 +210,9 @@ pub struct App {
     /// much further back to stand, so that an open panel does not cover it.
     frame_goal: (DVec2, f64),
     frame_k: f64,
-    /// The circled object's direction from the Sun last frame: the view
-    /// turns with it, so its lit face stays in sight as time runs.
+    /// The direction of the sunlight on the circled object last frame
+    /// (`Sim::light_dir`): the view turns with it, so its lit face stays in
+    /// sight as time runs.
     sun_dir: Option<DVec3>,
 }
 
@@ -724,9 +725,10 @@ impl App {
                 }
             }
             Mode::Orbit { target, mut offset, subject } => {
-                let from_sun = self.sim.states[target].pos;
-                if from_sun.length() > 1e-6 {
-                    let d = from_sun.normalize();
+                // A moon's light comes from its planet's direction, not its
+                // own drawn one, which swings up to about 10° each orbit:
+                // following that shook the view at a fast time warp.
+                if let Some(d) = self.sim.light_dir(target) {
                     if let Some(prev) = self.sun_dir {
                         let q = DQuat::from_rotation_arc(prev, d);
                         offset = q * offset;

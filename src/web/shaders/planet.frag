@@ -20,7 +20,7 @@ uniform vec3 u_color;
 uniform vec3 u_color2;
 uniform float u_craters;
 uniform float u_detail;    // the body's size on screen, 0–1: a small disc skips its finest noise
-uniform vec3 u_sun;        // Sun centre relative to the camera (moved for moons, see render.rs)
+uniform vec3 u_sun;        // Sun centre relative to the camera (moved for moons, see Sim::light_source)
 uniform float u_sunAngular; // the Sun's angular radius from this body, radians
 uniform float u_sunlight;  // how much of the Sun a moon sees past its planet, 0–1
 uniform vec4 u_occ[4];     // shadow casters: centre (camera-relative), radius
