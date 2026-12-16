@@ -1,8 +1,8 @@
-// Opens the built game (dist/) in headless Chrome, flies to a series of
-// objects, checking that each trip arrives and is charted, and saves a
-// screenshot of each to .check/; then loses the WebGL context and checks
-// that the game comes back. Fails on any console error, page exception or
-// WebGL error.
+// Opens the built game (dist/) in headless Chrome, checks that hiding the
+// labels keeps keyboard focus in the game, flies to a series of objects,
+// checking that each trip arrives and is charted, and saves a screenshot of
+// each to .check/; then loses the WebGL context and checks that the game
+// comes back. Fails on any console error, page exception or WebGL error.
 //
 //   node scripts/build.mjs && node scripts/check.mjs [ids...]
 //   PAGE=file:///.../dist-single/through-the-solar-system.html node scripts/check.mjs earth
@@ -146,6 +146,32 @@ if (!(await evaluate(`!!document.querySelector('[data-action=explore]')`))) {
 await click('[data-action=explore]');
 await sleep(1500);
 await shot('01-overview');
+
+// Hiding the labels (L) while one has keyboard focus must leave the focus in
+// the game, not on the page body, so that L brings the labels back.
+const press = async (key, code, keyCode) => {
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, text: key, windowsVirtualKeyCode: keyCode });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode });
+};
+const focused = await evaluate(`(() => {
+  const label = [...document.querySelectorAll('.tss-label')].find((l) => !l.hidden && !l.classList.contains('is-selected'));
+  label?.focus();
+  return !!label && document.activeElement === label;
+})()`);
+if (!focused) {
+  problems.push('labels: no label to focus at the overview');
+} else {
+  const shown = () => evaluate(`document.querySelectorAll('.tss-label:not([hidden])').length`);
+  await press('l', 'KeyL', 76);
+  for (let t = 0; t < 40 && (await shown()) > 0; t++) await sleep(250);
+  const off = await shown();
+  const kept = await evaluate(`document.querySelector('.tss').contains(document.activeElement)`);
+  await press('l', 'KeyL', 76);
+  for (let t = 0; t < 40 && (await shown()) === 0; t++) await sleep(250);
+  if (!kept) problems.push('labels: hiding a focused label sent the focus out of the game');
+  if (off !== 0) problems.push(`labels: L left ${off} labels up`);
+  if ((await shown()) === 0) problems.push('labels: pressing L again did not bring the labels back');
+}
 
 const ids = process.argv.slice(2);
 const stops = ids.length ? ids : ['sun', 'earth', 'moon', 'mars', 'jupiter', 'io', 'saturn', 'titan', 'uranus', 'neptune', 'pluto', 'asteroid-belt', 'kuiper-belt', 'heliosphere', 'oort-cloud'];
