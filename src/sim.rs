@@ -580,6 +580,24 @@ mod tests {
     }
 
     #[test]
+    fn moons_go_round_the_way_their_planet_turns() {
+        // The regular moons orbit in the sense their planet spins, which for
+        // Uranus is backward about its IAU north pole (the pole on the north
+        // side of the Solar System's plane). Triton, a captured body, is the
+        // one that goes the other way.
+        let (now, later) = (Sim::new(1234.5), Sim::new(1234.5 + 0.01));
+        for (i, b) in BODIES.iter().enumerate().filter(|(_, b)| matches!(b.motion, Motion::Moon { .. } | Motion::Lunar)) {
+            let p = now.parent[i].unwrap();
+            let Spin::Iau { rate, .. } = BODIES[p].spin else { panic!("{} has no spin model", BODIES[p].id) };
+            let spin = now.states[p].frame.y * rate.signum();
+            let at = |sim: &Sim| sim.states[i].pos - sim.states[p].pos;
+            let along = at(&now).cross(at(&later)).dot(spin);
+            let backward = b.id == "triton";
+            assert!((along < 0.0) == backward, "{} goes round {} the wrong way", b.id, BODIES[p].id);
+        }
+    }
+
+    #[test]
     fn triton_spins_backward_about_a_north_pole_on_neptunes_side() {
         // Triton orbits backward. By the IAU convention its north pole is on
         // the same side as Neptune's and it spins backward about it, so its

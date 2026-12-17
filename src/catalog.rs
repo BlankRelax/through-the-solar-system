@@ -1407,7 +1407,10 @@ pub static BODIES: &[Body] = &[
         parent: Some("uranus"),
         tagline: "A patchwork moon with one of the tallest cliffs known.",
         radius_km: 235.8,
-        motion: Motion::Moon { a_km: 129_390.0, period_days: 1.413_479, phase: 70.0, incl: 4.3 },
+        // Uranus spins backward about its IAU north pole and its moons go
+        // round the same way, so the orbit counts as backward about it: 4.3°
+        // from Uranus's equator, 175.7° from that pole.
+        motion: Motion::Moon { a_km: 129_390.0, period_days: 1.413_479, phase: 70.0, incl: 175.7 },
         spin: Spin::Locked,
         look: Look {
             feature: feature::MIRANDA,
