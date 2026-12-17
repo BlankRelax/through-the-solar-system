@@ -214,6 +214,10 @@ pub struct App {
     /// (`Sim::light_dir`): the view turns with it, so its lit face stays in
     /// sight as time runs.
     sun_dir: Option<DVec3>,
+    /// Where a trip ended and what was charted this frame, said together
+    /// at its end (see `announce`).
+    arrived: Option<String>,
+    charted: Vec<usize>,
 }
 
 fn ease(s: f64) -> f64 {
@@ -272,6 +276,8 @@ impl App {
             frame_goal: (DVec2::ZERO, 1.0),
             frame_k: 1.0,
             sun_dir: None,
+            arrived: None,
+            charted: Vec::new(),
         };
         app.ui.update_journal(&app.visited);
         app.ui.set_toggles(true, true);
@@ -329,6 +335,7 @@ impl App {
         self.sim.update(self.days);
         self.move_camera(dt);
         self.check_journal();
+        self.announce();
 
         self.renderer.draw(&Scene {
             cam: &self.cam,
@@ -813,7 +820,7 @@ impl App {
 
     fn arrive(&mut self, subject: usize) {
         if self.overview {
-            self.ui.toast("Above the planets. Click anything to read about it.", self.now_ms);
+            self.arrived = Some("Above the planets. Click anything to read about it.".to_string());
             return;
         }
         let b = &BODIES[subject];
@@ -821,15 +828,39 @@ impl App {
         if self.selected != Some(subject) {
             self.act(Action::Select(subject));
         }
-        let text = match b.kind {
+        self.arrived = Some(match b.kind {
             Kind::Region => format!("Arrived: {}", b.name),
             _ => format!("Arrived at {}", b.name),
+        });
+    }
+
+    /// Says in one notice where a trip ended and what was charted this
+    /// frame. Notices raised one after another in a frame replace each
+    /// other before any is drawn: arriving in a region hid its journal
+    /// entry, and charting the heliosphere on arrival at Voyager 1 hid the
+    /// arrival.
+    fn announce(&mut self) {
+        let arrived = self.arrived.take();
+        let charted = std::mem::take(&mut self.charted);
+        let n = self.visited.iter().filter(|&&v| v).count();
+        let names: Vec<&str> = charted.iter().map(|&i| BODIES[i].name).collect();
+        let journal = match names.len() {
+            0 => None,
+            _ if n == BODIES.len() => Some("Journal complete: you have charted the whole Solar System.".to_string()),
+            1 => Some(format!("New journal entry: {} ({n}/{})", names[0], BODIES.len())),
+            _ => Some(format!("New journal entries: {} ({n}/{})", names.join(", "), BODIES.len())),
+        };
+        let text = match (arrived, journal) {
+            (Some(a), Some(j)) => format!("{}. {j}", a.trim_end_matches('.')),
+            (Some(text), None) | (None, Some(text)) => text,
+            (None, None) => return,
         };
         self.ui.toast(&text, self.now_ms);
     }
 
     // --- the journal ---------------------------------------------------------
 
+    /// Charts body `i`, if it is not in the journal yet; `announce` says so.
     fn visit(&mut self, i: usize) {
         if self.visited[i] {
             return;
@@ -840,13 +871,7 @@ impl App {
             storage.set_item(JOURNAL_KEY, &ids.join(",")).ok();
         }
         self.ui.update_journal(&self.visited);
-        let n = self.visited.iter().filter(|&&v| v).count();
-        let text = if n == BODIES.len() {
-            "Journal complete: you have charted the whole Solar System.".to_string()
-        } else {
-            format!("New journal entry: {} ({n}/{})", BODIES[i].name, BODIES.len())
-        };
-        self.ui.toast(&text, self.now_ms);
+        self.charted.push(i);
     }
 
     fn check_journal(&mut self) {
@@ -864,10 +889,17 @@ impl App {
         };
         let au = Sim::au_from_sun(at);
         // Regions count when you stop in them, not when the autopilot
-        // carries you through on the way somewhere else.
+        // carries you through on the way somewhere else. A trip's own
+        // subject is charted when it arrives, so that the arrival notice
+        // can say so; charted on the final approach, its notice was cut
+        // short by the arrival's a moment later.
         let passing = matches!(self.mode, Mode::Travel(_));
+        let heading = match self.mode {
+            Mode::Travel(t) if !self.overview => Some(t.subject),
+            _ => None,
+        };
         for (i, b) in BODIES.iter().enumerate() {
-            if self.visited[i] || !self.sim.states[i].exists || (passing && b.is_region()) {
+            if self.visited[i] || !self.sim.states[i].exists || (passing && b.is_region()) || heading == Some(i) {
                 continue;
             }
             let near = match b.id {

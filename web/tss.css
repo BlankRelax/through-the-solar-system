@@ -431,6 +431,9 @@
   left: 50%;
   top: 12px;
   translate: -50% -8px;
+  /* Sized to its text, like the control bar: placed with left: 50%, it
+     would otherwise be held to half the game's width, three lines on a phone. */
+  width: max-content;
   max-width: min(520px, calc(100% - 24px));
   padding: 8px 14px;
   border: 1px solid var(--tss-line);

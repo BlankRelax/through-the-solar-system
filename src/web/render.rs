@@ -34,8 +34,9 @@ struct OrbitLine {
     around: usize,
     /// The date the line was computed for.
     days: f64,
-    /// True for an orbit that never changes shape, so is never recomputed.
-    fixed: bool,
+    /// Simulated days it may lag the date before it is recomputed: infinite
+    /// for an orbit that never changes, so is never recomputed.
+    refresh: f64,
     /// False for a hyperbola, drawn as an open arc.
     closed: bool,
 }
@@ -43,19 +44,21 @@ struct OrbitLine {
 /// Simulated days an orbit line may lag the date before it is recomputed.
 const ORBIT_REFRESH_DAYS: f64 = 120.0;
 
-/// Whether body `i`'s orbit line is the same at every date: osculating
-/// elements propagated as a fixed ellipse, or a moon's circle about a planet
-/// whose pole stands still (a locked or Sun-facing parent would carry its
-/// moons' orbits round with it). The planets' JPL elements precess, Halley
-/// changes orbit from return to return, and the Moon's node regresses.
-fn orbit_is_fixed(i: usize) -> bool {
+/// How long body `i`'s orbit line stays good, in simulated days. Osculating
+/// elements propagated as a fixed ellipse never change. A moon's circle
+/// turns only with its node, so it is redone once the node has moved a
+/// degree (Mimas's goes round in a year; one that stands still, never),
+/// unless a locked or Sun-facing parent carries its moons' orbits round
+/// with it. The planets' JPL elements precess, Halley changes orbit from
+/// return to return, and the Moon's node regresses.
+fn orbit_refresh_days(i: usize) -> f64 {
     let b = &BODIES[i];
+    let pole_turns = b.parent.and_then(crate::catalog::index_of).is_some_and(|p| matches!(BODIES[p].spin, Spin::Locked | Spin::FaceSun));
     match b.motion {
-        Motion::Orbit(OrbitSpec::Classical { .. }) | Motion::Craft { orbit: OrbitSpec::Classical { .. }, .. } => true,
-        Motion::Moon { .. } => {
-            b.parent.and_then(crate::catalog::index_of).is_some_and(|p| !matches!(BODIES[p].spin, Spin::Locked | Spin::FaceSun))
-        }
-        _ => false,
+        Motion::Orbit(OrbitSpec::Classical { .. }) | Motion::Craft { orbit: OrbitSpec::Classical { .. }, .. } => f64::INFINITY,
+        // Infinite when the rate is zero.
+        Motion::Moon { node_rate, .. } if !pole_turns => astro::DAYS_PER_YEAR / node_rate.abs(),
+        _ => ORBIT_REFRESH_DAYS,
     }
 }
 
@@ -352,7 +355,7 @@ impl Renderer {
                 gl.enable_vertex_attrib_array(0);
                 gl.vertex_attrib_pointer_with_i32(0, 3, GL::FLOAT, false, 12, 0);
                 gl.bind_vertex_array(None);
-                *slot = Some(OrbitLine { vao, buf, count, around, days: sim.days, fixed: orbit_is_fixed(i), closed });
+                *slot = Some(OrbitLine { vao, buf, count, around, days: sim.days, refresh: orbit_refresh_days(i), closed });
             }
         }
     }
@@ -371,7 +374,7 @@ impl Renderer {
         let i = self.orbit_cursor;
         self.orbit_cursor = (i + 1) % BODIES.len();
         let stale = match &self.orbits[i] {
-            Some(line) => !line.fixed && (sim.days - line.days).abs() >= ORBIT_REFRESH_DAYS,
+            Some(line) => (sim.days - line.days).abs() >= line.refresh,
             None => true,
         };
         if stale {

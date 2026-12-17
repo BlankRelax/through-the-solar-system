@@ -146,8 +146,9 @@ scripts/        build.mjs (the web build), check.mjs (the browser check)
 
 The simulation and catalogue are plain Rust with native unit tests (`cargo test`), which check,
 among other things, Earth's position on 1 January 2000, the times of new and full Moons at
-eclipses, the dates of Halley's Comet's 1835, 1910 and 1986 perihelia, and the current distances
-of Eris, Sedna, Makemake and Haumea.
+eclipses, the dates of Halley's Comet's 1835, 1910 and 1986 perihelia, the current distances
+of Eris, Sedna, Makemake and Haumea, and where JPL Horizons put the other moons in 1850, 2000 and
+2026.
 
 ### Adding or correcting an annotation
 
@@ -161,9 +162,13 @@ hypothesis, and a hypothesis that leans on "a 2024 study" to name it.
 
 Facts were written from NASA, ESA, JPL, IAU and peer-reviewed sources and phrased conservatively;
 hypotheses are labelled by how settled they are, and the field moves quickly. Positions of the
-planets are good to well under a degree for 1800–2050; moon positions (other than our Moon's)
-and spacecraft positions are approximate, and Planet Nine's position is illustrative only, since
-it may not exist. Corrections are welcome as issues or pull requests.
+planets are good to well under a degree for 1800–2050. The other moons are drawn at squeezed
+distances from their planets but in their true directions from them, as JPL Horizons gives them:
+within 2° for the Galilean moons, Deimos, Enceladus, Miranda, Triton and Charon, within 4° for
+Titan and Iapetus, whose orbits are eccentric, within 15° for Phobos, which is spiralling in, and
+within 50° for Mimas, which its resonance with Tethys swings 44° to and fro every 70 years.
+Spacecraft positions are approximate, and Planet Nine's position is illustrative only, since it
+may not exist. Corrections are welcome as issues or pull requests.
 
 ## Credits and licence
 

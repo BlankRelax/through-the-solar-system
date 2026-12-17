@@ -1,8 +1,9 @@
 // Opens the built game (dist/) in headless Chrome, checks that hiding the
 // labels keeps keyboard focus in the game, flies to a series of objects,
-// checking that each trip arrives and is charted, and saves a screenshot of
-// each to .check/; then loses the WebGL context and checks that the game
-// comes back. Fails on any console error, page exception or WebGL error.
+// checking that each trip arrives and is charted (and that the notice on
+// arrival says so), and saves a screenshot of each to .check/; then loses
+// the WebGL context and checks that the game comes back. Fails on any
+// console error, page exception or WebGL error.
 //
 //   node scripts/build.mjs && node scripts/check.mjs [ids...]
 //   PAGE=file:///.../dist-single/through-the-solar-system.html node scripts/check.mjs earth
@@ -175,6 +176,14 @@ if (!focused) {
 
 const ids = process.argv.slice(2);
 const stops = ids.length ? ids : ['sun', 'earth', 'moon', 'mars', 'jupiter', 'io', 'saturn', 'titan', 'uranus', 'neptune', 'pluto', 'asteroid-belt', 'kuiper-belt', 'heliosphere', 'oort-cloud'];
+// Every notice the toast shows, however briefly: one shown and replaced in
+// the same frame is never drawn, so the arrival notice must carry the news
+// of a new journal entry itself.
+await evaluate(`(() => {
+  const toast = document.querySelector('.tss-toast');
+  window.tssToasts = [];
+  new MutationObserver(() => window.tssToasts.push(toast.textContent)).observe(toast, { childList: true, characterData: true, subtree: true });
+})()`);
 for (const [n, id] of stops.entries()) {
   const ok = await evaluate(`(() => {
     const plain = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/^the /, '');
@@ -184,6 +193,8 @@ for (const [n, id] of stops.entries()) {
     const fly = document.createElement('button');
     fly.dataset.action = 'fly:' + i;
     document.querySelector('.tss-labels').append(fly);
+    window.tssNew = !document.querySelector('.tss-journal-list [data-action="fly:' + i + '"]').classList.contains('is-visited');
+    window.tssToasts = [];
     fly.click();
     fly.remove();
     return true;
@@ -202,6 +213,9 @@ for (const [n, id] of stops.entries()) {
   const arrived = await near();
   if (!arrived.startsWith('Visiting')) problems.push(`did not arrive at ${id}: ${arrived || '(no readout)'}`);
   await sleep(800);
+  const [fresh, toasts] = await evaluate(`[window.tssNew, window.tssToasts]`);
+  const notice = toasts.find((t) => t.startsWith('Arrived'));
+  if (fresh && !/journal/i.test(notice ?? '')) problems.push(`arriving at ${id} did not say it was charted: ${JSON.stringify(toasts)}`);
   await shot(`${String(n + 2).padStart(2, '0')}-${id}`);
 }
 
