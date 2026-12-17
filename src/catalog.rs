@@ -149,12 +149,22 @@ pub enum Motion {
     Sun,
     Orbit(OrbitSpec),
     /// Circular orbit around the parent. `incl` is measured from the
-    /// parent's equator; over 90° means retrograde.
+    /// parent's equator; over 90° means backward about its north pole.
+    /// `node` is where the orbit rises through that equator at J2000, in
+    /// degrees along the equator from the equator's own ascending node on
+    /// the ecliptic; the planet's bulge (and, far out, the Sun) swings it
+    /// round by `node_rate` degrees a year. `phase` is the moon's mean
+    /// longitude at J2000, counted the way the moon goes: along the equator
+    /// to the orbit's node, then along the orbit. The angles and the
+    /// (sidereal) period are fitted to JPL Horizons over 1800–2050, except
+    /// Charon's, which keep it facing Pluto.
     Moon {
         a_km: f64,
         period_days: f64,
         phase: f64,
         incl: f64,
+        node: f64,
+        node_rate: f64,
     },
     /// Earth's Moon, with the main periodic terms of its motion (see
     /// `astro::moon_from_earth`): its phase and position on the sky are
@@ -775,7 +785,7 @@ pub static BODIES: &[Body] = &[
         parent: Some("mars"),
         tagline: "A doomed little moon spiralling slowly into Mars.",
         radius_km: 13.5,
-        motion: Motion::Moon { a_km: 9_376.0, period_days: 0.318_91, phase: 40.0, incl: 1.1 },
+        motion: Motion::Moon { a_km: 9_376.0, period_days: 0.318_910_250_5, phase: 173.94, incl: 1.08, node: 128.3, node_rate: -159.17 },
         spin: Spin::Locked,
         look: Look {
             color: [0.36, 0.33, 0.3],
@@ -810,7 +820,7 @@ pub static BODIES: &[Body] = &[
         parent: Some("mars"),
         tagline: "Mars's smaller, smoother outer moon.",
         radius_km: 7.5,
-        motion: Motion::Moon { a_km: 23_463.0, period_days: 1.262_44, phase: 200.0, incl: 1.8 },
+        motion: Motion::Moon { a_km: 23_463.0, period_days: 1.262_440_799, phase: 217.7, incl: 1.96, node: 15.2, node_rate: -6.59 },
         spin: Spin::Locked,
         look: Look {
             color: [0.45, 0.41, 0.36],
@@ -1027,7 +1037,7 @@ pub static BODIES: &[Body] = &[
         parent: Some("jupiter"),
         tagline: "The most volcanically active world known.",
         radius_km: 1_821.6,
-        motion: Motion::Moon { a_km: 421_700.0, period_days: 1.769_138, phase: 0.0, incl: 0.04 },
+        motion: Motion::Moon { a_km: 421_700.0, period_days: 1.769_137_76, phase: 40.36, incl: 0.04, node: 280.9, node_rate: -48.5 },
         spin: Spin::Locked,
         look: Look {
             feature: feature::IO,
@@ -1060,7 +1070,7 @@ pub static BODIES: &[Body] = &[
         parent: Some("jupiter"),
         tagline: "An ice shell over a hidden ocean — one of the best places to look for life.",
         radius_km: 1_560.8,
-        motion: Motion::Moon { a_km: 671_034.0, period_days: 3.551_181, phase: 100.0, incl: 0.47 },
+        motion: Motion::Moon { a_km: 671_034.0, period_days: 3.551_181_05, phase: 234.92, incl: 0.46, node: 204.4, node_rate: -11.92 },
         spin: Spin::Locked,
         look: Look {
             feature: feature::EUROPA,
@@ -1098,7 +1108,7 @@ pub static BODIES: &[Body] = &[
         parent: Some("jupiter"),
         tagline: "The largest moon in the Solar System — bigger than Mercury.",
         radius_km: 2_634.1,
-        motion: Motion::Moon { a_km: 1_070_412.0, period_days: 7.154_553, phase: 220.0, incl: 0.2 },
+        motion: Motion::Moon { a_km: 1_070_412.0, period_days: 7.154_553_2, phase: 242.2, incl: 0.2, node: 82.9, node_rate: -2.59 },
         spin: Spin::Locked,
         look: Look {
             feature: feature::GANYMEDE,
@@ -1132,7 +1142,7 @@ pub static BODIES: &[Body] = &[
         parent: Some("jupiter"),
         tagline: "An ancient, unchanging surface covered in craters.",
         radius_km: 2_410.3,
-        motion: Motion::Moon { a_km: 1_882_709.0, period_days: 16.689_018, phase: 310.0, incl: 0.2 },
+        motion: Motion::Moon { a_km: 1_882_709.0, period_days: 16.689_017, phase: 101.38, incl: 0.34, node: 164.2, node_rate: 0.265 },
         spin: Spin::Locked,
         look: Look {
             feature: feature::CALLISTO,
@@ -1214,7 +1224,7 @@ pub static BODIES: &[Body] = &[
         parent: Some("saturn"),
         tagline: "The 'Death Star' moon, scarred by one enormous crater.",
         radius_km: 198.2,
-        motion: Motion::Moon { a_km: 185_539.0, period_days: 0.942_422, phase: 30.0, incl: 1.57 },
+        motion: Motion::Moon { a_km: 185_539.0, period_days: 0.942_421_864, phase: 118.03, incl: 1.58, node: 133.0, node_rate: -365.07 },
         spin: Spin::Locked,
         look: Look {
             feature: feature::MIMAS,
@@ -1245,7 +1255,7 @@ pub static BODIES: &[Body] = &[
         parent: Some("saturn"),
         tagline: "A small, brilliant moon spraying its hidden ocean into space.",
         radius_km: 252.1,
-        motion: Motion::Moon { a_km: 237_948.0, period_days: 1.370_218, phase: 160.0, incl: 0.01 },
+        motion: Motion::Moon { a_km: 237_948.0, period_days: 1.370_218_096, phase: 142.29, incl: 0.01, node: 111.6, node_rate: -117.99 },
         spin: Spin::Locked,
         look: Look {
             feature: feature::ENCELADUS,
@@ -1281,7 +1291,7 @@ pub static BODIES: &[Body] = &[
         parent: Some("saturn"),
         tagline: "A moon with a thick atmosphere, methane rain and seas.",
         radius_km: 2_574.7,
-        motion: Motion::Moon { a_km: 1_221_870.0, period_days: 15.945, phase: 260.0, incl: 0.35 },
+        motion: Motion::Moon { a_km: 1_221_870.0, period_days: 15.945_447_7, phase: 327.6, incl: 0.43, node: 199.3, node_rate: 0.289 },
         spin: Spin::Locked,
         look: Look {
             feature: feature::TITAN,
@@ -1320,8 +1330,9 @@ pub static BODIES: &[Body] = &[
         parent: Some("saturn"),
         tagline: "Saturn's two-faced moon: one side as dark as coal, the other bright ice, with a ridge of mountains round its waist.",
         radius_km: 734.5,
-        // Phase from JPL Horizons at J2000; the orbit is 15.5° to Saturn's equator.
-        motion: Motion::Moon { a_km: 3_560_850.0, period_days: 79.330_2, phase: 48.0, incl: 15.47 },
+        // So far out the Sun's pull rivals Saturn's bulge, and the orbit lies
+        // some 14° from Saturn's equator.
+        motion: Motion::Moon { a_km: 3_560_850.0, period_days: 79.330_84, phase: 49.95, incl: 14.35, node: 213.8, node_rate: -0.011 },
         spin: Spin::Locked,
         look: Look {
             feature: feature::IAPETUS,
@@ -1408,9 +1419,9 @@ pub static BODIES: &[Body] = &[
         tagline: "A patchwork moon with one of the tallest cliffs known.",
         radius_km: 235.8,
         // Uranus spins backward about its IAU north pole and its moons go
-        // round the same way, so the orbit counts as backward about it: 4.3°
-        // from Uranus's equator, 175.7° from that pole.
-        motion: Motion::Moon { a_km: 129_390.0, period_days: 1.413_479, phase: 70.0, incl: 175.7 },
+        // round the same way, so the orbit counts as backward about it: 4.4°
+        // from Uranus's equator, 175.6° from that pole.
+        motion: Motion::Moon { a_km: 129_390.0, period_days: 1.413_479_329, phase: 143.61, incl: 175.57, node: 264.2, node_rate: 20.24 },
         spin: Spin::Locked,
         look: Look {
             feature: feature::MIRANDA,
@@ -1490,7 +1501,7 @@ pub static BODIES: &[Body] = &[
         parent: Some("neptune"),
         tagline: "A captured world orbiting backwards, with nitrogen geysers.",
         radius_km: 1_353.4,
-        motion: Motion::Moon { a_km: 354_759.0, period_days: 5.876_854, phase: 90.0, incl: 157.3 },
+        motion: Motion::Moon { a_km: 354_759.0, period_days: 5.876_854_4, phase: 265.25, incl: 156.89, node: 153.4, node_rate: 0.525 },
         spin: Spin::Locked,
         look: Look {
             feature: feature::TRITON,
@@ -1578,7 +1589,7 @@ pub static BODIES: &[Body] = &[
         radius_km: 606.0,
         // The period matches Pluto's IAU spin rate and the phase puts Charon over
         // Pluto's prime meridian, so the two keep facing each other.
-        motion: Motion::Moon { a_km: 19_591.0, period_days: 6.387_223, phase: 319.81, incl: 0.0 },
+        motion: Motion::Moon { a_km: 19_591.0, period_days: 6.387_223, phase: 319.81, incl: 0.0, node: 0.0, node_rate: 0.0 },
         spin: Spin::Locked,
         look: Look {
             feature: feature::CHARON,

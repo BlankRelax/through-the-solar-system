@@ -186,14 +186,22 @@ impl Sim {
                 let d = astro::moon_display_distance(ps.radius, 384_400.0, pb.radius_km);
                 (ps.pos + dir * d, ps.au + dir_ecl * (km / astro::AU_KM))
             }
-            Motion::Moon { a_km, period_days, phase, incl } => {
+            Motion::Moon { a_km, period_days, phase, incl, node, node_rate } => {
                 let (_, ps, pb) = parent.unwrap();
-                let (e1, e2) = equator_axes(ps.frame.y);
+                let pole = ps.frame.y;
+                let (e1, e2) = equator_axes(pole);
+                // Where the orbit rises through the equator, as it turns.
+                let node = (node + node_rate * days / astro::DAYS_PER_YEAR).to_radians();
+                let rise = e1 * node.cos() + e2 * node.sin();
                 let (si, ci) = incl.to_radians().sin_cos();
-                let v2 = e2 * ci + ps.frame.y * si;
-                orbit_normal = e1.cross(v2);
-                let theta = phase.to_radians() + TAU * days / period_days;
-                let dir = e1 * theta.cos() + v2 * theta.sin();
+                let v2 = pole.cross(rise) * ci + pole * si;
+                orbit_normal = rise.cross(v2);
+                // The mean longitude, less the stretch of it along the
+                // equator, is the angle along the orbit from its node. A
+                // backward orbit runs along the equator the other way.
+                let longitude = phase.to_radians() + TAU * days / period_days;
+                let theta = if incl > 90.0 { longitude + node } else { longitude - node };
+                let dir = rise * theta.cos() + v2 * theta.sin();
                 let d = astro::moon_display_distance(ps.radius, a_km, pb.radius_km);
                 (ps.pos + dir * d, ps.au + astro::render_to_ecl(dir) * (a_km / astro::AU_KM))
             }
@@ -594,6 +602,42 @@ mod tests {
             let along = at(&now).cross(at(&later)).dot(spin);
             let backward = b.id == "triton";
             assert!((along < 0.0) == backward, "{} goes round {} the wrong way", b.id, BODIES[p].id);
+        }
+    }
+
+    #[test]
+    fn moons_are_where_jpl_horizons_puts_them() {
+        // Each moon's place relative to its planet (J2000 ecliptic, km) from
+        // JPL Horizons on 1 January 1850, 1.5 January 2000 and 17 December
+        // 2026, and how far from that direction the game may put it. Titan's
+        // and Iapetus's eccentric orbits carry them a few degrees ahead of
+        // and behind a steady motion, Phobos is spiralling in, so its period
+        // shortens, and Mimas, in resonance with Tethys, swings 44° to either
+        // side of its mean place every 70 years. (Charon follows Pluto's spin;
+        // see pluto_and_charon_face_each_other.)
+        const DATES: [f64; 3] = [2_396_758.5, 2_451_545.0, 2_461_391.5];
+        let horizons: [(&str, f64, [[f64; 3]; 3]); 12] = [
+            ("phobos", 9.0, [[5.3725e3, -6.8524e3, -3.1427e3], [-1.9890e3, -9.2875e3, 5.5816e2], [3.0678e3, 8.6781e3, -1.0173e3]]),
+            ("deimos", 1.5, [[-2.0142e4, -7.9436e3, 9.0390e3], [1.0366e4, -1.9995e4, -6.5305e3], [-1.7848e4, 1.2476e4, 8.7085e3]]),
+            ("io", 1.0, [[2.6943e5, 3.2635e5, 1.5814e4], [3.9971e5, 1.2927e5, 1.0663e4], [1.3465e4, -4.2024e5, -1.5034e4]]),
+            ("europa", 1.5, [[5.5303e5, -3.8164e5, -3.6997e3], [-5.6124e5, -3.5601e5, -1.7954e4], [-3.1758e5, 5.8478e5, 1.1145e4]]),
+            ("ganymede", 1.0, [[1.0379e6, 2.7029e5, 1.9657e4], [-8.2135e5, -6.8539e5, -3.4558e4], [7.1769e5, -7.9054e5, -1.9710e4]]),
+            ("callisto", 1.5, [[-1.7048e6, 8.0190e5, 1.5275e4], [3.2508e5, 1.8523e6, 6.4755e4], [3.4135e5, 1.8454e6, 6.2394e4]]),
+            ("mimas", 50.0, [[6.4424e4, 1.5386e5, -8.1092e4], [1.4099e5, -1.0764e5, 4.4399e4], [2.0092e4, -1.6400e5, 8.9833e4]]),
+            ("enceladus", 1.0, [[2.0272e5, 1.0213e5, -7.3094e4], [1.6171e5, -1.5932e5, 6.7787e4], [2.2470e5, -7.4255e4, 1.7165e4]]),
+            ("titan", 4.0, [[-1.2084e6, 1.4890e4, 1.0169e5], [-9.4680e5, 7.6687e5, -3.0296e5], [9.2152e5, -7.0347e5, 2.7105e5]]),
+            ("iapetus", 4.5, [[3.4002e6, -1.3253e5, -6.1983e5], [-2.8538e6, -2.0199e6, 1.0508e6], [-7.0265e5, -3.4080e6, 9.2439e5]]),
+            ("miranda", 2.0, [[-8.6070e4, 1.4508e4, -9.6336e4], [-1.0433e5, 4.5977e3, -7.7053e4], [-1.1874e5, 4.0555e4, 3.2938e4]]),
+            ("triton", 0.5, [[1.1648e5, -2.8790e5, -1.7149e5], [-2.0570e5, 1.2406e5, 2.6100e5], [2.3245e5, -7.0928e4, -2.5848e5]]),
+        ];
+        for (id, tolerance, places) in horizons {
+            let i = index_of(id).unwrap();
+            for (jd, place) in DATES.into_iter().zip(places) {
+                let sim = Sim::new(jd - 2_451_545.0);
+                let from_planet = sim.states[i].au - sim.states[sim.parent[i].unwrap()].au;
+                let off = from_planet.angle_between(DVec3::from(place)).to_degrees();
+                assert!(off < tolerance, "{id} on JD {jd}: {off:.1}° from where Horizons has it");
+            }
         }
     }
 
