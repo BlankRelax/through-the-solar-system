@@ -263,6 +263,21 @@ impl Sim {
         (self.states[i].pos - self.light_source(i)).try_normalize()
     }
 
+    /// Moon `i` as it casts its shadow on its planet: its centre relative to
+    /// the planet's and its radius, in display units, from its true distance
+    /// and size, with the whole system scaled so that the planet has its
+    /// drawn radius. Where the moon is drawn, far nearer its planet than it
+    /// is and several times too big for it, its shadow would be several
+    /// times too wide (five, for Io on Jupiter) and would cross the planet
+    /// far too often: the Moon's would fall on Earth at every new moon, not
+    /// only at solar eclipses. None for a body with no parent.
+    pub fn shadow_caster(&self, i: usize) -> Option<(DVec3, f64)> {
+        let p = self.parent[i]?;
+        let per_km = self.states[p].radius / BODIES[p].radius_km;
+        let offset = astro::ecl_to_render(self.states[i].au - self.states[p].au) * (astro::AU_KM * per_km);
+        Some((offset, BODIES[i].radius_km * per_km))
+    }
+
     /// Where the camera should end up to look at body `i`: an offset from
     /// the body (or, for regions, from the Sun).
     pub fn vantage(&self, i: usize) -> (usize, DVec3) {
@@ -302,6 +317,20 @@ impl Sim {
     /// Heliocentric distance (AU) of a point in display space.
     pub fn au_from_sun(p: DVec3) -> f64 {
         astro::display_to_au(p.length())
+    }
+
+    /// Where a visitor at `p` (display units) beside body `i` really is:
+    /// heliocentric ecliptic position in AU. Sizes are enlarged far more
+    /// than distances are squeezed, so the visitor's offset from the body
+    /// counts in the body's own radii: four drawn radii out is four true
+    /// radii out. Read on the squeezed scale instead, as `au_from_sun`
+    /// reads it, a visitor to Jupiter stood a whole AU sunward of it, and
+    /// one to Webb, drawn 17 units beyond Earth, 0.6 AU beyond it. A region
+    /// has no size to count in, so for one the offset counts for nothing.
+    pub fn visitor_au(&self, i: usize, p: DVec3) -> DVec3 {
+        let s = &self.states[i];
+        let km_per_unit = if s.radius > 0.0 { BODIES[i].radius_km / s.radius } else { 0.0 };
+        s.au + astro::render_to_ecl(p - s.pos) * (km_per_unit / astro::AU_KM)
     }
 }
 
@@ -474,6 +503,27 @@ mod tests {
     }
 
     #[test]
+    fn a_visitor_stands_beside_the_object_it_visits() {
+        // From each object's arrival view the visitor is as many true radii
+        // from it as it stands drawn radii, so its distance from the Sun is
+        // the object's own to the readout's precision (the Sun's visitor
+        // stands five solar radii out). On the squeezed scale Jupiter's
+        // visitor stood an AU sunward of Jupiter, and Webb's 0.6 AU beyond.
+        let sim = Sim::new(9_480.0);
+        for (i, b) in BODIES.iter().enumerate().filter(|(_, b)| !b.is_region()) {
+            let (target, offset) = sim.vantage(i);
+            assert_eq!(target, i, "{}", b.id);
+            let at = sim.visitor_au(i, sim.states[i].pos + offset);
+            let radii = (at - sim.states[i].au).length() * astro::AU_KM / b.radius_km;
+            assert!((radii - offset.length() / sim.states[i].radius).abs() < 1e-6, "{}: {radii} radii out", b.id);
+            if i != 0 {
+                let off = at.length() - sim.states[i].au.length();
+                assert!(off.abs() < 0.005, "{}'s visitor is {off} AU from it", b.id);
+            }
+        }
+    }
+
+    #[test]
     fn moons_stay_outside_their_planets_and_rings() {
         let sim = Sim::new(9000.0);
         for (i, b) in BODIES.iter().enumerate() {
@@ -548,6 +598,48 @@ mod tests {
         assert!(lit("moon", 1_741_935_540_000.0) < 0.1, "{}", lit("moon", 1_741_935_540_000.0));
         let io: Vec<f64> = (0..200).map(|k| Sim::new(9_000.0 + k as f64 * 0.01).states[index_of("io").unwrap()].sunlight).collect();
         assert!(io.iter().any(|&l| l < 1e-6) && io.iter().filter(|&&l| l > 0.999).count() > 150, "{io:?}");
+    }
+
+    #[test]
+    fn the_moons_shadow_falls_on_earth_only_at_solar_eclipses() {
+        // Greatest eclipse of the six solar eclipses of 2024 to 2026 (NASA,
+        // UTC): total on 8 April 2024, annular on 2 October 2024, partial on
+        // 29 March and 21 September 2025, annular on 17 February 2026 and
+        // total on 12 August 2026. Hour by hour through those three years,
+        // the Moon's shadow as the renderer casts it reaches Earth's disc
+        // within a few hours of each, and at no other time.
+        let eclipses = [
+            1_712_600_220_000.0, // 2024-04-08 18:17
+            1_727_894_700_000.0, // 2024-10-02 18:45
+            1_743_245_220_000.0, // 2025-03-29 10:47
+            1_758_483_720_000.0, // 2025-09-21 19:42
+            1_771_330_320_000.0, // 2026-02-17 12:12
+            1_786_556_760_000.0, // 2026-08-12 17:46
+        ]
+        .map(astro::days_from_unix_ms);
+        let (earth, moon) = (index_of("earth").unwrap(), index_of("moon").unwrap());
+        let start = astro::days_from_unix_ms(1_704_067_200_000.0); // 2024 Jan 1
+        let mut sim = Sim::new(start);
+        let mut seen = [false; 6];
+        for hour in 0..3 * 8_766 {
+            sim.update(start + hour as f64 / 24.0);
+            let e = sim.states[earth];
+            let (at, radius) = sim.shadow_caster(moon).unwrap();
+            // As planet.frag has it: the shadow reaches as far from its
+            // axis as the Moon's radius plus the Sun's at the Moon's distance.
+            let to_sun = -e.pos.normalize();
+            let along = at.dot(to_sun);
+            let reach = e.radius + radius + along * astro::SUN_RADIUS_AU / e.au.length();
+            if along > 0.0 && (at - to_sun * along).length() < reach {
+                let k = eclipses.iter().position(|&g| (sim.days - g).abs() < 4.0 / 24.0);
+                let date = astro::civil_from_days(sim.days);
+                seen[k.unwrap_or_else(|| panic!("the Moon's shadow falls on Earth on {date:?}, with no eclipse"))] = true;
+            }
+        }
+        assert_eq!(seen, [true; 6], "eclipses with no shadow on Earth");
+        // And it is the Moon's true size for Earth as drawn.
+        let (_, radius) = sim.shadow_caster(moon).unwrap();
+        assert!((radius / sim.states[earth].radius - 1_737.4 / 6_371.0).abs() < 1e-9);
     }
 
     #[test]

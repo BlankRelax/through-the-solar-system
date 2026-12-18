@@ -774,17 +774,19 @@ impl Renderer {
         pr.f1(gl, "u_sunAngular", (astro::SUN_RADIUS_AU / st.au.length().max(astro::SUN_RADIUS_AU)) as f32);
         pr.f1(gl, "u_sunlight", st.sunlight as f32);
 
-        // Shadow casters tested per fragment: a planet's largest moons. A
-        // moon's own planet is not among them: at the drawn scale it would
-        // eclipse the moon at every full moon, so that shadow comes from the
-        // true geometry instead (`State::sunlight`).
+        // Shadow casters tested per fragment: a planet's largest moons, where
+        // they really are and as big as they really are for the planet as
+        // drawn (`Sim::shadow_caster`), not where they are drawn. A moon's
+        // own planet is not among them: at the drawn scale it would eclipse
+        // the moon at every full moon, so that shadow comes from the true
+        // geometry too (`State::sunlight`).
         let mut occ = [0f32; 16];
         let mut n = 0;
         let casters: &[usize] = if matches!(b.motion, Motion::Moon { .. } | Motion::Lunar) { &[] } else { &self.children[i] };
         for &c in casters.iter().take(4) {
-            let cs = &s.sim.states[c];
-            let r = rel(cs.pos);
-            occ[n * 4..n * 4 + 4].copy_from_slice(&[r.x, r.y, r.z, cs.radius as f32]);
+            let Some((offset, radius)) = s.sim.shadow_caster(c) else { continue };
+            let at = center + offset.as_vec3();
+            occ[n * 4..n * 4 + 4].copy_from_slice(&[at.x, at.y, at.z, radius as f32]);
             n += 1;
         }
         pr.f4v(gl, "u_occ", &occ);

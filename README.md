@@ -146,7 +146,8 @@ scripts/        build.mjs (the web build), check.mjs (the browser check)
 
 The simulation and catalogue are plain Rust with native unit tests (`cargo test`), which check,
 among other things, Earth's position on 1 January 2000, the times of new and full Moons at
-eclipses, the dates of Halley's Comet's 1835, 1910 and 1986 perihelia, the current distances
+eclipses, that the Moon's shadow falls on Earth at the solar eclipses of 2024–2026 and at no
+other time, the dates of Halley's Comet's 1835, 1910 and 1986 perihelia, the current distances
 of Eris, Sedna, Makemake and Haumea, and where JPL Horizons put the other moons in 1850, 2000 and
 2026.
 

@@ -21,12 +21,18 @@ out vec4 o_color;
 void main() {
   gl_FragDepth = log2(v_logz) * u_logF;
   float t = (length(v_xz) - u_radii.x) / (u_radii.y - u_radii.x);
+  // Procedural ringlets, and how far their phase turns across a pixel. Below
+  // about four pixels a band they fade, and by two, where they would alias
+  // into moiré, only their average is left (mipmaps do the same for Saturn's
+  // texture). Found before the discard, while every pixel of the quad runs.
+  float phase = t * 70.0 + sin(t * 13.0) * 3.0;
+  float resolved = 1.0 - smoothstep(1.5, 3.0, fwidth(phase));
   if (t < 0.0 || t > 1.0) discard;
   vec4 c;
   if (u_hasTex == 1) {
     c = texture(u_ringTex, vec2(t, 0.5));
   } else {
-    float bands = 0.55 + 0.45 * sin(t * 70.0 + sin(t * 13.0) * 3.0);
+    float bands = 0.55 + 0.45 * resolved * sin(phase);
     c = vec4(u_color, bands * smoothstep(0.0, 0.08, t) * smoothstep(1.0, 0.92, t));
   }
   vec3 L = normalize(u_sun - v_world);
