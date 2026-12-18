@@ -879,14 +879,7 @@ impl App {
         if self.ui.intro_open() {
             return;
         }
-        // Where you stand, without the step back that keeps a visited
-        // object clear of an open panel: that depends on the screen, and on
-        // a phone it took a visitor to the Sun out into the asteroid belt,
-        // and one to the heliosphere out into the Oort cloud.
-        let at = match self.mode {
-            Mode::Orbit { target, offset, .. } => self.sim.states[target].pos + offset,
-            _ => self.cam.pos,
-        };
+        let at = self.standpoint();
         let au = self.sun_distance(at);
         // Regions count when you stop in them, not when the autopilot
         // carries you through on the way somewhere else. A trip's own
@@ -913,6 +906,19 @@ impl App {
             if near {
                 self.visit(i);
             }
+        }
+    }
+
+    /// Where you stand: the camera, or while circling an object the place
+    /// before the step back that keeps the object clear of an open panel.
+    /// That step depends on the screen, and on a phone it would put a
+    /// visitor to the Sun out in the asteroid belt and one to the
+    /// heliosphere out in the Oort cloud. The journal and the readout both
+    /// go by this.
+    fn standpoint(&self) -> DVec3 {
+        match self.mode {
+            Mode::Orbit { target, offset, .. } => self.sim.states[target].pos + offset,
+            _ => self.cam.pos,
         }
     }
 
@@ -1050,7 +1056,7 @@ impl App {
             (false, true) => format!("{} backwards", WARPS[self.warp].1),
             (false, false) => WARPS[self.warp].1.to_string(),
         };
-        let r = self.sun_distance(self.cam.pos);
+        let r = self.sun_distance(self.standpoint());
         let where_ = format!("{} from the Sun · sunlight here is {} old", fmt_au(r), fmt_duration(r * astro::LIGHT_SECONDS_PER_AU));
         let near = match self.mode {
             Mode::Orbit { .. } if self.overview => "Overview: above the planets".to_string(),
