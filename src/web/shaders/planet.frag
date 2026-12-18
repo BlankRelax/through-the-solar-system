@@ -23,7 +23,8 @@ uniform float u_detail;    // the body's size on screen, 0–1: a small disc ski
 uniform vec3 u_sun;        // Sun centre relative to the camera (moved for moons, see Sim::light_source)
 uniform float u_sunAngular; // the Sun's angular radius from this body, radians
 uniform float u_sunlight;  // how much of the Sun a moon sees past its planet, 0–1
-uniform vec4 u_occ[4];     // shadow casters: centre (camera-relative), radius
+uniform vec4 u_occ[4];     // shadow casters: centre (camera-relative), radius; moons at their true
+                           // distance and size for the planet as drawn (Sim::shadow_caster)
 uniform int u_occN;
 uniform vec3 u_center;
 uniform vec3 u_ringNormal;
@@ -149,13 +150,19 @@ vec3 surface(vec3 p, float h) {
   return col * (1.0 + h * 0.8);
 }
 
-float occlusion(vec3 p, vec3 L, float dSun, vec4 occ) {
+// How much sunlight a moon leaves at p. At the moon's distance the Sun's disc
+// is pen in radius: where the moon is bigger than that it has an umbra, and
+// where it is smaller (Phobos and Deimos from Mars) it can hide no more than
+// its share of the Sun. The casters are moons of the body, so none is ever
+// beyond the Sun.
+float occlusion(vec3 p, vec3 L, vec4 occ) {
   vec3 oc = occ.xyz - p;
   float t = dot(oc, L);
-  if (t <= 0.0 || t > dSun) return 1.0;
+  if (t <= 0.0) return 1.0;
   float d = length(oc - L * t);
   float pen = u_sunAngular * t;
-  return smoothstep(occ.w - pen, occ.w + pen, d);
+  float cover = min(1.0, occ.w * occ.w / (pen * pen));
+  return 1.0 - cover * (1.0 - smoothstep(abs(occ.w - pen), occ.w + pen, d));
 }
 
 void main() {
@@ -206,9 +213,14 @@ void main() {
   }
 
   float shadow = u_sunlight;
+  // The moons stand at their true distances, the Moon most of the way to the
+  // Sun as drawn, so rays aimed at the drawn Sun would converge on it and
+  // throw the shadow off the planet. Sunlight arrives as parallel rays, along
+  // the Sun's direction from the body's centre.
+  vec3 Lc = normalize(u_sun - u_center);
   for (int k = 0; k < 4; k++) {
     if (k >= u_occN) break;
-    shadow *= occlusion(v_world, L, dSun, u_occ[k]);
+    shadow *= occlusion(v_world, Lc, u_occ[k]);
   }
   if (u_ring.z > 0.0) {  // the rings' shadow
     // Where the ray to the Sun crosses the ring plane. The strip is sampled
