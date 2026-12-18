@@ -1,7 +1,8 @@
 // Opens the built game (dist/) in headless Chrome, checks that hiding the
 // labels keeps keyboard focus in the game, flies to a series of objects,
 // checking that each trip arrives and is charted (and that the notice on
-// arrival says so), and saves a screenshot of each to .check/; then loses
+// arrival says so) and that the readout puts you at the object's distance
+// from the Sun, and saves a screenshot of each to .check/; then loses
 // the WebGL context and checks that the game comes back. Fails on any
 // console error, page exception or WebGL error.
 //
@@ -216,6 +217,17 @@ for (const [n, id] of stops.entries()) {
   const [fresh, toasts] = await evaluate(`[window.tssNew, window.tssToasts]`);
   const notice = toasts.find((t) => t.startsWith('Arrived'));
   if (fresh && !/journal/i.test(notice ?? '')) problems.push(`arriving at ${id} did not say it was charted: ${JSON.stringify(toasts)}`);
+  // Visiting an object, the readout gives its distance from the Sun as the
+  // panel does, to the last digit shown: read off the squeezed scene it put
+  // the visitor to Saturn at 7.9 AU, with Saturn at 9.4 AU.
+  const [where, live] = await evaluate(`[document.querySelector('.tss-where').textContent, document.querySelector('.tss-live')?.textContent ?? '']`);
+  const au = (text) => text.match(/([\d,.]+) AU from the Sun/)?.[1];
+  const [here, there] = [au(where), au(live)];
+  if (here && there) {
+    const digit = 10 ** -Math.min(...[here, there].map((s) => (s.split('.')[1] ?? '').length));
+    const [a, b] = [here, there].map((s) => Number(s.replace(/,/g, '')));
+    if (Math.abs(a - b) > digit * 1.01) problems.push(`at ${id} the readout says "${where}" but the panel "${live}"`);
+  }
   await shot(`${String(n + 2).padStart(2, '0')}-${id}`);
 }
 

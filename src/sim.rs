@@ -318,6 +318,20 @@ impl Sim {
     pub fn au_from_sun(p: DVec3) -> f64 {
         astro::display_to_au(p.length())
     }
+
+    /// Where a visitor at `p` (display units) beside body `i` really is:
+    /// heliocentric ecliptic position in AU. Sizes are enlarged far more
+    /// than distances are squeezed, so the visitor's offset from the body
+    /// counts in the body's own radii: four drawn radii out is four true
+    /// radii out. Read on the squeezed scale instead, as `au_from_sun`
+    /// reads it, a visitor to Jupiter stood a whole AU sunward of it, and
+    /// one to Webb, drawn 17 units beyond Earth, 0.6 AU beyond it. A region
+    /// has no size to count in, so for one the offset counts for nothing.
+    pub fn visitor_au(&self, i: usize, p: DVec3) -> DVec3 {
+        let s = &self.states[i];
+        let km_per_unit = if s.radius > 0.0 { BODIES[i].radius_km / s.radius } else { 0.0 };
+        s.au + astro::render_to_ecl(p - s.pos) * (km_per_unit / astro::AU_KM)
+    }
 }
 
 #[cfg(test)]
@@ -486,6 +500,27 @@ mod tests {
         };
         let (nov, dec) = (light_days(1_793_491_200_000.0), light_days(1_796_083_200_000.0));
         assert!(nov < 1.0 && dec > 1.0, "{nov} {dec}");
+    }
+
+    #[test]
+    fn a_visitor_stands_beside_the_object_it_visits() {
+        // From each object's arrival view the visitor is as many true radii
+        // from it as it stands drawn radii, so its distance from the Sun is
+        // the object's own to the readout's precision (the Sun's visitor
+        // stands five solar radii out). On the squeezed scale Jupiter's
+        // visitor stood an AU sunward of Jupiter, and Webb's 0.6 AU beyond.
+        let sim = Sim::new(9_480.0);
+        for (i, b) in BODIES.iter().enumerate().filter(|(_, b)| !b.is_region()) {
+            let (target, offset) = sim.vantage(i);
+            assert_eq!(target, i, "{}", b.id);
+            let at = sim.visitor_au(i, sim.states[i].pos + offset);
+            let radii = (at - sim.states[i].au).length() * astro::AU_KM / b.radius_km;
+            assert!((radii - offset.length() / sim.states[i].radius).abs() < 1e-6, "{}: {radii} radii out", b.id);
+            if i != 0 {
+                let off = at.length() - sim.states[i].au.length();
+                assert!(off.abs() < 0.005, "{}'s visitor is {off} AU from it", b.id);
+            }
+        }
     }
 
     #[test]

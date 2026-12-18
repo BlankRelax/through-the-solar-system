@@ -887,7 +887,7 @@ impl App {
             Mode::Orbit { target, offset, .. } => self.sim.states[target].pos + offset,
             _ => self.cam.pos,
         };
-        let au = Sim::au_from_sun(at);
+        let au = self.sun_distance(at);
         // Regions count when you stop in them, not when the autopilot
         // carries you through on the way somewhere else. A trip's own
         // subject is charted when it arrives, so that the arrival notice
@@ -913,6 +913,18 @@ impl App {
             if near {
                 self.visit(i);
             }
+        }
+    }
+
+    /// How far from the Sun a point of view at `at` really is, in AU. Visiting
+    /// an object, it is beside that object (`Sim::visitor_au`), so the readout
+    /// gives the distance the panel does; anywhere else (free flight, the
+    /// overview, a region's vantage point) it is where it stands in the
+    /// squeezed scene.
+    fn sun_distance(&self, at: DVec3) -> f64 {
+        match self.mode {
+            Mode::Orbit { target, subject, .. } if target == subject && !self.overview => self.sim.visitor_au(target, at).length(),
+            _ => Sim::au_from_sun(at),
         }
     }
 
@@ -1038,7 +1050,7 @@ impl App {
             (false, true) => format!("{} backwards", WARPS[self.warp].1),
             (false, false) => WARPS[self.warp].1.to_string(),
         };
-        let r = Sim::au_from_sun(self.cam.pos);
+        let r = self.sun_distance(self.cam.pos);
         let where_ = format!("{} from the Sun · sunlight here is {} old", fmt_au(r), fmt_duration(r * astro::LIGHT_SECONDS_PER_AU));
         let near = match self.mode {
             Mode::Orbit { .. } if self.overview => "Overview: above the planets".to_string(),
