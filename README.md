@@ -11,7 +11,7 @@ Written in Rust, compiled to WebAssembly, drawn with WebGL2.
   or on [hassaanmirza.co.uk/solar-system](https://hassaanmirza.co.uk/solar-system)
 - **Offline:** download `through-the-solar-system.html` from the
   [latest release](https://github.com/BlankRelax/through-the-solar-system/releases/latest) and open
-  it in any modern browser. It is one self-contained file (about 3.6 MB) with the game, its
+  it in any modern browser. It is one self-contained file (about 3.8 MB) with the game, its
   textures and styles inside, and needs no server or internet connection.
 
 ## What is in it
