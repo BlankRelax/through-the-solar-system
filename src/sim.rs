@@ -235,8 +235,14 @@ impl Sim {
                 Frame::from_pole_and_prime(pole, toward_parent)
             }
             Spin::FaceSun => {
+                // The dish or shield (+y) faces the Sun. The roll about that
+                // line is not modelled, so it is pinned with ecliptic north
+                // up: left to any_orthonormal_vector, which branches on the
+                // sign of z, the craft flipped half a turn whenever its
+                // direction from the Sun crossed the line of the equinoxes.
                 let to_sun = (-pos).normalize_or(DVec3::Y);
-                Frame::from_pole_and_prime(to_sun, to_sun.any_orthonormal_vector())
+                let up = if to_sun.y.abs() < 0.99 { DVec3::Y } else { to_sun.any_orthonormal_vector() };
+                Frame::from_pole_and_prime(to_sun, up)
             }
             Spin::None => Frame::IDENTITY,
         };
@@ -744,6 +750,27 @@ mod tests {
         assert!(triton.y.dot(now.states[n].frame.y) > 0.5);
         let turn = triton.x.cross(later.states[t].frame.x).dot(triton.y);
         assert!(turn < 0.0, "{turn}");
+    }
+
+    #[test]
+    fn a_sun_facing_craft_turns_no_faster_than_its_sun_line() {
+        // A craft's dish or shield faces the Sun; its roll about that line
+        // is not modelled, so it is at least steady. Picked by
+        // any_orthonormal_vector, it flipped half a turn as the craft's
+        // direction from the Sun crossed the line of the equinoxes: Webb
+        // every March and September, Parker twice an orbit.
+        for (i, b) in BODIES.iter().enumerate().filter(|(_, b)| matches!(b.spin, Spin::FaceSun)) {
+            let start = astro::days_from_year(2024.0);
+            let mut prev = Sim::new(start).states[i].frame;
+            for k in 1..=366 * 4 {
+                let frame = Sim::new(start + k as f64 / 4.0).states[i].frame;
+                let sun = prev.y.angle_between(frame.y).to_degrees();
+                let roll = prev.x.angle_between(frame.x).max(prev.z.angle_between(frame.z)).to_degrees();
+                let (y, m, d, _, _) = astro::civil_from_days(start + k as f64 / 4.0);
+                assert!(roll < 2.0 * sun + 1.0, "{} turned {roll:.0}° in six hours on {y}-{m:02}-{d:02}, its Sun line {sun:.1}°", b.id);
+                prev = frame;
+            }
+        }
     }
 
     #[test]
