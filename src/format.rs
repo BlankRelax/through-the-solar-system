@@ -23,9 +23,13 @@ pub fn fmt_au(au: f64) -> String {
     if au < 0.01 {
         return format!("{} km", fmt_num(au * astro::AU_KM, 0));
     }
-    // Two decimals below 10 AU, one below 100, none beyond, judged on the
-    // rounded value so 9.997 AU reads "10.0 AU" rather than "10.00 AU".
-    let decimals = if (au * 100.0).round() < 1_000.0 {
+    // Three decimals below 0.1 AU, two below 10, one below 100, none
+    // beyond: about three significant figures, judged on the rounded value
+    // so 9.997 AU reads "10.0 AU" rather than "10.00 AU". Parker Solar
+    // Probe skims the Sun at 0.046 AU, which two decimals made "0.05 AU".
+    let decimals = if (au * 1_000.0).round() < 100.0 {
+        3
+    } else if (au * 100.0).round() < 1_000.0 {
         2
     } else if (au * 10.0).round() < 1_000.0 {
         1
@@ -72,6 +76,12 @@ mod tests {
         assert_eq!(fmt_au(9.994), "9.99 AU");
         assert_eq!(fmt_au(9.997), "10.0 AU");
         assert_eq!(fmt_au(99.97), "100 AU");
+        // Under 0.1 AU a third decimal keeps the figures: Parker Solar
+        // Probe's perihelion, and Webb's distance from Earth.
+        assert_eq!(fmt_au(0.0459), "0.046 AU");
+        assert_eq!(fmt_au(0.01004), "0.010 AU");
+        assert_eq!(fmt_au(0.0995), "0.10 AU");
+        assert_eq!(fmt_au(0.0099), "1,481,019 km");
         assert_eq!(fmt_duration(59.94), "59.9 s");
         assert_eq!(fmt_duration(59.96), "1 min 0 s");
         assert_eq!(fmt_duration(3_599.7), "1 h 0 min");
