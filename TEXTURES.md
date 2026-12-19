@@ -4,8 +4,9 @@ The maps in `web/textures/` are from [Solar System Scope](https://www.solarsyste
 licensed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
 They are based on NASA mission data (and, for Earth, NASA's Blue Marble and Black Marble imagery).
 
-They were downloaded at 2048 × 1024 and re-encoded as WebP (most reduced to 1024 × 512); the Earth
-cloud map was converted to greyscale. No other changes were made.
+They were downloaded at 2048 × 1024 and re-encoded as WebP; the Venus, Uranus, Neptune and Milky Way
+maps, which carry little fine detail, were reduced to 1024 × 512, and the Earth cloud map was
+converted to greyscale. No other changes were made.
 
 | File | Source map |
 | --- | --- |

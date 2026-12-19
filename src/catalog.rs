@@ -500,7 +500,7 @@ pub static BODIES: &[Body] = &[
         // JPL Horizons, heliocentric ecliptic elements of 1 January 2025 (JD
         // 2460676.5): the orbit has been fixed since the last Venus flyby.
         motion: Motion::Craft {
-            orbit: OrbitSpec::Classical { a: 0.388_49, e: 0.881_92, i: 3.395, node: 76.650, peri: 68.455, m: 30.578, epoch: 2025.000_68 },
+            orbit: OrbitSpec::Classical { a: 0.388_49, e: 0.881_92, i: 3.395, node: 76.650, peri: 68.455, m: 30.578, epoch: 2025.00068 },
             launched: 2018.61,
         },
         spin: Spin::FaceSun,
@@ -855,7 +855,7 @@ pub static BODIES: &[Body] = &[
         // JPL Horizons, heliocentric ecliptic elements of 1 January 2025 (JD
         // 2460676.5), from the orbit fitted to its 2018 observations.
         motion: Motion::Craft {
-            orbit: OrbitSpec::Classical { a: 1.325_24, e: 0.255_95, i: 1.075, node: 316.88, peri: 177.77, m: 190.16, epoch: 2025.000_68 },
+            orbit: OrbitSpec::Classical { a: 1.325_24, e: 0.255_95, i: 1.075, node: 316.88, peri: 177.77, m: 190.16, epoch: 2025.00068 },
             launched: 2018.10,
         },
         spin: Spin::None,
@@ -1689,7 +1689,7 @@ pub static BODIES: &[Body] = &[
         tagline: "A large Kuiper belt world with rings where rings should not be able to exist.",
         radius_km: 543.0,
         // JPL SBDB solution of 9 October 2026, epoch 2026 June 9.
-        motion: Motion::Orbit(OrbitSpec::Classical { a: 43.156, e: 0.035_2, i: 7.99, node: 188.92, peri: 163.21, m: 292.85, epoch: 2026.435_3 }),
+        motion: Motion::Orbit(OrbitSpec::Classical { a: 43.156, e: 0.035_2, i: 7.99, node: 188.92, peri: 163.21, m: 292.85, epoch: 2026.4353 }),
         spin: Spin::Simple { hours: 17.68 },
         look: Look {
             feature: feature::ICY,
@@ -1844,7 +1844,7 @@ pub static BODIES: &[Body] = &[
         tagline: "A deep-red world almost 90 AU out, named by a public vote.",
         radius_km: 615.0,
         // JPL SBDB solution of 27 August 2026, epoch 2026 June 9.
-        motion: Motion::Orbit(OrbitSpec::Classical { a: 66.867, e: 0.504_3, i: 30.90, node: 336.84, peri: 206.62, m: 111.66, epoch: 2026.435_3 }),
+        motion: Motion::Orbit(OrbitSpec::Classical { a: 66.867, e: 0.504_3, i: 30.90, node: 336.84, peri: 206.62, m: 111.66, epoch: 2026.4353 }),
         // The K2 light curve allows 22.4 or 44.8 hours (Pál et al. 2016).
         spin: Spin::Simple { hours: 22.4 },
         look: Look {
@@ -1885,7 +1885,7 @@ pub static BODIES: &[Body] = &[
         tagline: "Pluto's opposite number: the same orbit, half a turn out of step, with a moon nearly half its size.",
         radius_km: 455.0,
         // JPL SBDB solution of 6 June 2026, epoch 2026 June 9.
-        motion: Motion::Orbit(OrbitSpec::Classical { a: 39.377, e: 0.220_5, i: 20.56, node: 268.41, peri: 73.57, m: 189.10, epoch: 2026.435_3 }),
+        motion: Motion::Orbit(OrbitSpec::Classical { a: 39.377, e: 0.220_5, i: 20.56, node: 268.41, peri: 73.57, m: 189.10, epoch: 2026.4353 }),
         // Poorly known: light curves hint at about 10 hours (Ortiz et al. 2011).
         spin: Spin::Simple { hours: 10.0 },
         look: Look {
@@ -1972,7 +1972,7 @@ pub static BODIES: &[Body] = &[
         radius_km: 1.5,
         // JPL SBDB solution 55 (21 October 2026), with the epoch moved to
         // perihelion, 2025 October 29.44 TDB.
-        motion: Motion::Orbit(OrbitSpec::Classical { a: -0.263_88, e: 6.123_5, i: 175.24, node: 323.03, peri: 128.80, m: 0.0, epoch: 2025.825_99 }),
+        motion: Motion::Orbit(OrbitSpec::Classical { a: -0.263_88, e: 6.123_5, i: 175.24, node: 323.03, peri: 128.80, m: 0.0, epoch: 2025.82599 }),
         // From the light curve before perihelion; later estimates differ.
         spin: Spin::Simple { hours: 16.16 },
         look: Look {
