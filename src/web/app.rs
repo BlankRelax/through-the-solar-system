@@ -840,7 +840,12 @@ impl App {
             return;
         }
         let b = &BODIES[subject];
-        self.visit(subject);
+        // A spacecraft not yet launched on this date is nothing to chart; it
+        // goes into the journal once time reaches its launch with you beside
+        // it (see check_journal).
+        if self.sim.states[subject].exists {
+            self.visit(subject);
+        }
         if self.selected != Some(subject) {
             self.act(Action::Select(subject));
         }
