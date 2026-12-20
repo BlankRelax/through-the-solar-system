@@ -2014,7 +2014,12 @@ pub static BODIES: &[Body] = &[
         parent: Some("sun"),
         tagline: "The spacecraft that showed us Pluto and Arrokoth, still exploring the Kuiper belt.",
         radius_km: 30.0,
-        motion: Motion::Probe { lon: 284.0, lat: 2.5, au_2025: 61.0, au_per_year: 2.9, launched: 2006.05 },
+        // JPL Horizons: (18.887, -57.662, 2.109) AU on 1 January 2025 and
+        // (21.092, -62.853, 2.313) AU on 20 December 2026, ecliptic longitude
+        // 288.1° to 288.6° and latitude 2.0°, moving out at 2.8 AU a year. The
+        // longitude creeps on to 290.8° by 2050, so one fixed direction holds
+        // to within 2° from 2025 on.
+        motion: Motion::Probe { lon: 289.0, lat: 2.0, au_2025: 60.7, au_per_year: 2.8, launched: 2006.05 },
         spin: Spin::FaceSun,
         look: Look::NEW_HORIZONS,
         stats: &[

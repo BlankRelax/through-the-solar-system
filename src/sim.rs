@@ -509,6 +509,34 @@ mod tests {
     }
 
     #[test]
+    fn the_probes_head_where_jpl_horizons_sends_them() {
+        // Each probe's heliocentric position from JPL Horizons on 1 January
+        // 2025 and 20 December 2026, in AU. The game sends them out along
+        // fixed lines at steady speeds, which should hold their directions
+        // to within a degree and their distances to within one percent.
+        let horizons = [
+            ("voyager-1", [(-31.399, -131.809, 95.371), (-32.259, -137.453, 99.449)]),
+            ("voyager-2", [(38.341, -102.022, -85.532), (40.084, -105.896, -90.226)]),
+            ("new-horizons", [(18.887, -57.662, 2.109), (21.092, -62.853, 2.313)]),
+        ];
+        for (id, places) in horizons {
+            let i = index_of(id).unwrap();
+            for (jd, (x, y, z)) in [2_460_676.5, 2_461_394.5].into_iter().zip(places) {
+                let p = Sim::new(jd - 2_451_545.0).states[i].au;
+                let h = DVec3::new(x, y, z);
+                let off = p.angle_between(h).to_degrees();
+                assert!(off < 1.0, "{id} on JD {jd}: {off:.2}° from where Horizons has it");
+                assert!(
+                    (p.length() / h.length() - 1.0).abs() < 0.01,
+                    "{id} on JD {jd}: {} AU against Horizons' {}",
+                    p.length(),
+                    h.length()
+                );
+            }
+        }
+    }
+
+    #[test]
     fn a_visitor_stands_beside_the_object_it_visits() {
         // From each object's arrival view the visitor is as many true radii
         // from it as it stands drawn radii, so its distance from the Sun is
