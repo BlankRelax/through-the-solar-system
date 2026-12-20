@@ -165,11 +165,12 @@ Facts were written from NASA, ESA, JPL, IAU and peer-reviewed sources and phrase
 hypotheses are labelled by how settled they are, and the field moves quickly. Positions of the
 planets are good to well under a degree for 1800–2050. The other moons are drawn at squeezed
 distances from their planets but in their true directions from them, as JPL Horizons gives them:
-within 2° for the Galilean moons, Deimos, Enceladus, Miranda, Triton and Charon, within 4° for
-Titan and Iapetus, whose orbits are eccentric, within 15° for Phobos, which is spiralling in, and
-within 50° for Mimas, which its resonance with Tethys swings 44° to and fro every 70 years.
-Spacecraft positions are approximate, and Planet Nine's position is illustrative only, since it
-may not exist. Corrections are welcome as issues or pull requests.
+within 2° for the Galilean moons, Phobos, Deimos, Enceladus, Miranda, Triton and Charon, and
+within 4° for Titan and Iapetus, whose orbits are eccentric, and for Mimas. Phobos's spiral
+inward, which speeds it up, and the 44° swing to and fro every 70 years that Mimas's resonance
+with Tethys gives it are both modelled. Spacecraft positions are approximate, and Planet Nine's
+position is illustrative only, since it may not exist. Corrections are welcome as issues or pull
+requests.
 
 ## Credits and licence
 

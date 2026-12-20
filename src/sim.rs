@@ -1,7 +1,7 @@
 //! Where every body is, and which way it faces, at a given moment.
 
 use crate::astro::{self, Frame, Kepler};
-use crate::catalog::{Body, Kind, Motion, OrbitSpec, Return, Spin, BODIES};
+use crate::catalog::{Body, Kind, Motion, OrbitSpec, Return, Spin, Swing, BODIES};
 use glam::DVec3;
 use std::f64::consts::TAU;
 
@@ -186,7 +186,7 @@ impl Sim {
                 let d = astro::moon_display_distance(ps.radius, 384_400.0, pb.radius_km);
                 (ps.pos + dir * d, ps.au + dir_ecl * (km / astro::AU_KM))
             }
-            Motion::Moon { a_km, period_days, phase, incl, node, node_rate } => {
+            Motion::Moon { a_km, period_days, phase, incl, node, node_rate, swing } => {
                 let (_, ps, pb) = parent.unwrap();
                 let pole = ps.frame.y;
                 let (e1, e2) = equator_axes(pole);
@@ -196,10 +196,19 @@ impl Sim {
                 let (si, ci) = incl.to_radians().sin_cos();
                 let v2 = pole.cross(rise) * ci + pole * si;
                 orbit_normal = rise.cross(v2);
-                // The mean longitude, less the stretch of it along the
-                // equator, is the angle along the orbit from its node. A
-                // backward orbit runs along the equator the other way.
-                let longitude = phase.to_radians() + TAU * days / period_days;
+                // The mean longitude, with any departure from a steady
+                // motion, less the stretch of it along the equator, is the
+                // angle along the orbit from its node. A backward orbit runs
+                // along the equator the other way.
+                let years = days / astro::DAYS_PER_YEAR;
+                let swing = match swing {
+                    Swing::None => 0.0,
+                    Swing::Accelerating(a) => a * years * years,
+                    Swing::Libration { amplitude, period_years, phase } => {
+                        amplitude * (TAU * years / period_years + phase.to_radians()).sin()
+                    }
+                };
+                let longitude = (phase + swing).to_radians() + TAU * days / period_days;
                 let theta = if incl > 90.0 { longitude + node } else { longitude - node };
                 let dir = rise * theta.cos() + v2 * theta.sin();
                 let d = astro::moon_display_distance(ps.radius, a_km, pb.radius_km);
@@ -737,19 +746,20 @@ mod tests {
         // JPL Horizons on 1 January 1850, 1.5 January 2000 and 17 December
         // 2026, and how far from that direction the game may put it. Titan's
         // and Iapetus's eccentric orbits carry them a few degrees ahead of
-        // and behind a steady motion, Phobos is spiralling in, so its period
-        // shortens, and Mimas, in resonance with Tethys, swings 44° to either
-        // side of its mean place every 70 years. (Charon follows Pluto's spin;
-        // see pluto_and_charon_face_each_other.)
+        // and behind a steady motion, and what is left of Mimas's 44° swing
+        // to either side of its mean place every 70 years, in resonance with
+        // Tethys, once a libration has taken most of it out; Phobos's
+        // spiral inward, which would have put it 15° out, is modelled too.
+        // (Charon follows Pluto's spin; see pluto_and_charon_face_each_other.)
         const DATES: [f64; 3] = [2_396_758.5, 2_451_545.0, 2_461_391.5];
         let horizons: [(&str, f64, [[f64; 3]; 3]); 12] = [
-            ("phobos", 9.0, [[5.3725e3, -6.8524e3, -3.1427e3], [-1.9890e3, -9.2875e3, 5.5816e2], [3.0678e3, 8.6781e3, -1.0173e3]]),
+            ("phobos", 2.5, [[5.3725e3, -6.8524e3, -3.1427e3], [-1.9890e3, -9.2875e3, 5.5816e2], [3.0678e3, 8.6781e3, -1.0173e3]]),
             ("deimos", 1.5, [[-2.0142e4, -7.9436e3, 9.0390e3], [1.0366e4, -1.9995e4, -6.5305e3], [-1.7848e4, 1.2476e4, 8.7085e3]]),
             ("io", 1.0, [[2.6943e5, 3.2635e5, 1.5814e4], [3.9971e5, 1.2927e5, 1.0663e4], [1.3465e4, -4.2024e5, -1.5034e4]]),
             ("europa", 1.5, [[5.5303e5, -3.8164e5, -3.6997e3], [-5.6124e5, -3.5601e5, -1.7954e4], [-3.1758e5, 5.8478e5, 1.1145e4]]),
             ("ganymede", 1.0, [[1.0379e6, 2.7029e5, 1.9657e4], [-8.2135e5, -6.8539e5, -3.4558e4], [7.1769e5, -7.9054e5, -1.9710e4]]),
             ("callisto", 1.5, [[-1.7048e6, 8.0190e5, 1.5275e4], [3.2508e5, 1.8523e6, 6.4755e4], [3.4135e5, 1.8454e6, 6.2394e4]]),
-            ("mimas", 50.0, [[6.4424e4, 1.5386e5, -8.1092e4], [1.4099e5, -1.0764e5, 4.4399e4], [2.0092e4, -1.6400e5, 8.9833e4]]),
+            ("mimas", 4.5, [[6.4424e4, 1.5386e5, -8.1092e4], [1.4099e5, -1.0764e5, 4.4399e4], [2.0092e4, -1.6400e5, 8.9833e4]]),
             ("enceladus", 1.0, [[2.0272e5, 1.0213e5, -7.3094e4], [1.6171e5, -1.5932e5, 6.7787e4], [2.2470e5, -7.4255e4, 1.7165e4]]),
             ("titan", 4.0, [[-1.2084e6, 1.4890e4, 1.0169e5], [-9.4680e5, 7.6687e5, -3.0296e5], [9.2152e5, -7.0347e5, 2.7105e5]]),
             ("iapetus", 4.5, [[3.4002e6, -1.3253e5, -6.1983e5], [-2.8538e6, -2.0199e6, 1.0508e6], [-7.0265e5, -3.4080e6, 9.2439e5]]),
