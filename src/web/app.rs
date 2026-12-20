@@ -48,6 +48,14 @@ const JOURNAL_KEY: &str = "tss-journal-v1";
 const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /// Where the flight starts, and the Home view: above the inner Solar System.
 const OVERVIEW: DVec3 = DVec3::new(-38.0, 62.0, 118.0);
+/// The far edge of the scene, 1,000,000 AU from the Sun: ten times the Oort
+/// cloud's outer edge. The zoom stops there, and so does free flight, whose
+/// speed grows with the distance to the nearest surface: left unchecked, the
+/// distance grew two-and-a-half-fold a second at the default speed and
+/// ninety-fold with Shift held, so a few seconds of holding W carried the
+/// camera past the end of f64, where the readout said "inf AU from the Sun"
+/// and nothing could be drawn.
+const FARTHEST: f64 = 60_000.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Action {
@@ -638,7 +646,7 @@ impl App {
             Mode::Orbit { target, offset, .. } => {
                 let st = &self.sim.states[*target];
                 let min = (st.radius * 1.12).max(0.01);
-                let len = (offset.length() * (dy * 0.0012).exp()).clamp(min, 60_000.0);
+                let len = (offset.length() * (dy * 0.0012).exp()).clamp(min, FARTHEST);
                 *offset = offset.normalize() * len;
             }
             Mode::Free => {
@@ -729,6 +737,14 @@ impl App {
                     let boost = if held(self, &["ShiftLeft", "ShiftRight"]) { 5.0 } else { 1.0 };
                     let speed = self.throttle * boost * self.nearest_surface().0.max(0.004) * 0.9;
                     self.cam.pos += (self.cam.rot * thrust.normalize()) * speed * dt;
+                    // The scene ends where the zoom does; pushing on past the
+                    // edge only keeps the notice up.
+                    let r = self.cam.pos.length();
+                    if r > FARTHEST {
+                        self.cam.pos *= FARTHEST / r;
+                        self.ui
+                            .toast("The edge of the scene: 1,000,000 AU from the Sun, ten times the Oort cloud's outer edge.", self.now_ms);
+                    }
                 }
             }
             Mode::Orbit { target, mut offset, subject } => {
@@ -824,7 +840,12 @@ impl App {
             return;
         }
         let b = &BODIES[subject];
-        self.visit(subject);
+        // A spacecraft not yet launched on this date is nothing to chart; it
+        // goes into the journal once time reaches its launch with you beside
+        // it (see check_journal).
+        if self.sim.states[subject].exists {
+            self.visit(subject);
+        }
         if self.selected != Some(subject) {
             self.act(Action::Select(subject));
         }
