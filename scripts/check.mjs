@@ -217,6 +217,10 @@ for (const [n, id] of stops.entries()) {
   const [fresh, toasts] = await evaluate(`[window.tssNew, window.tssToasts]`);
   const notice = toasts.find((t) => t.startsWith('Arrived'));
   if (fresh && !/journal/i.test(notice ?? '')) problems.push(`arriving at ${id} did not say it was charted: ${JSON.stringify(toasts)}`);
+  // The panel was built when the trip began; arriving charts the object,
+  // and the panel's header must say so without it being selected again.
+  const kind = await evaluate(`document.querySelector('.tss-kind')?.textContent ?? ''`);
+  if (!/journal/i.test(kind)) problems.push(`arriving at ${id} charted it, but the panel's header says "${kind}"`);
   // Visiting an object, the readout gives its distance from the Sun as the
   // panel does, to the last digit shown: read off the squeezed scene it put
   // the visitor to Saturn at 7.9 AU, with Saturn at 9.4 AU.

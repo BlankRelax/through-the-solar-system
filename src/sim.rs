@@ -546,6 +546,43 @@ mod tests {
     }
 
     #[test]
+    fn small_bodies_are_where_jpl_horizons_puts_them() {
+        // Each asteroid's and trans-Neptunian object's heliocentric position
+        // from JPL Horizons on 1 January 1800, 1.5 January 2000, 21 December
+        // 2026 and 31 December 2050, in AU, and how far from that direction
+        // the game may put it. Each runs on one fixed ellipse, with mean
+        // elements fitted to Horizons positions a year apart over 1800–2050:
+        // Jupiter swings Ceres's and Vesta's elements about, so they get a
+        // degree; the others hold to a tenth. Before the fit Vesta was on
+        // the wrong side of its orbit (86°–114° out), Arrokoth 7°–11° out
+        // and Makemake 3°–7°.
+        const DATES: [f64; 4] = [2_378_496.5, 2_451_545.0, 2_461_395.5, 2_470_171.5];
+        let horizons: [(&str, [[f64; 3]; 4]); 10] = [
+            ("ceres", [[2.9042, -0.1243, -0.5444], [-2.3793, 0.7955, 0.4630], [-0.5698, 2.5461, 0.1856], [-2.4814, -0.6407, 0.4356]]),
+            ("vesta", [[-2.2185, -0.3096, 0.2776], [-1.3536, -1.6731, 0.2149], [2.0154, 1.4827, -0.2894], [-0.6438, -2.0494, 0.1384]]),
+            ("arrokoth", [[39.156, 17.590, -1.301], [-5.943, -43.453, 1.827], [19.144, -38.532, 1.247], [36.058, -22.701, 0.355]]),
+            ("quaoar", [[41.757, 0.003, 0.910], [-16.767, -39.832, 5.159], [8.714, -41.273, 5.914], [28.983, -29.973, 4.787]]),
+            ("haumea", [[5.906, -39.580, 8.554], [-45.990, -5.120, 22.386], [-36.528, -24.225, 23.499], [-20.957, -36.581, 19.917]]),
+            ("makemake", [[-6.026, -46.782, -1.460], [-43.578, 11.478, 24.918], [-45.913, -9.808, 24.025], [-40.447, -27.308, 19.267]]),
+            ("eris", [[25.987, -41.368, -47.065], [88.393, 30.765, -26.094], [85.043, 39.766, -17.167], [79.692, 46.679, -8.730]]),
+            ("gonggong", [[-2.493, 45.698, 24.463], [70.267, -44.226, -7.769], [81.931, -37.010, -1.078], [89.586, -29.320, 4.934]]),
+            ("orcus", [[-43.475, -5.856, -16.251], [-35.139, 28.702, -13.450], [-43.994, 9.524, -16.592], [-42.333, -9.779, -15.788]]),
+            ("sedna", [[174.222, -26.732, -16.831], [61.951, 63.876, -18.589], [38.517, 71.280, -16.980], [16.021, 74.871, -14.831]]),
+        ];
+        for (id, places) in horizons {
+            let i = index_of(id).unwrap();
+            let tolerance = if matches!(id, "ceres" | "vesta") { 1.0 } else { 0.1 };
+            for (jd, place) in DATES.into_iter().zip(places) {
+                let p = Sim::new(jd - 2_451_545.0).states[i].au;
+                let h = DVec3::from(place);
+                let off = p.angle_between(h).to_degrees();
+                assert!(off < tolerance, "{id} on JD {jd}: {off:.2}° from where Horizons has it");
+                assert!((p - h).length() < 0.06, "{id} on JD {jd}: {} AU from where Horizons has it", (p - h).length());
+            }
+        }
+    }
+
+    #[test]
     fn a_visitor_stands_beside_the_object_it_visits() {
         // From each object's arrival view the visitor is as many true radii
         // from it as it stands drawn radii, so its distance from the Sun is

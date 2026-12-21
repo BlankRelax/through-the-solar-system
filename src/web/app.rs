@@ -887,6 +887,9 @@ impl App {
             return;
         }
         self.visited[i] = true;
+        if self.selected == Some(i) {
+            self.ui.mark_charted();
+        }
         if let Some(storage) = &self.storage {
             let ids: Vec<&str> = BODIES.iter().zip(&self.visited).filter(|(_, &v)| v).map(|(b, _)| b.id).collect();
             storage.set_item(JOURNAL_KEY, &ids.join(",")).ok();
