@@ -24,10 +24,11 @@ Written in Rust, compiled to WebAssembly, drawn with WebGL2.
   Oort cloud; and the hypothetical Planet Nine.
 - **Real positions.** Planets are placed for the current date (or any date from 1800 to 2050, by
   running time forwards or backwards with the time controls; at either end of that range the clock
-  stops and says so) from NASA/JPL's approximate planetary elements, and smaller bodies from
-  published orbital elements. Earth and the Moon turn to show the right face to the Sun; the Moon's
-  position, and so its phase, is right to about a third of a degree, and its distance from Earth to
-  within about 1,000 km. Planets' axes and spins follow the IAU rotation models.
+  stops and says so) from NASA/JPL's approximate planetary elements, and the asteroids and
+  trans-Neptunian objects from orbital elements fitted to JPL Horizons over the same years. Earth
+  and the Moon turn to show the right face to the Sun; the Moon's position, and so its phase, is
+  right to about a third of a degree, and its distance from Earth to within about 1,000 km.
+  Planets' axes and spins follow the IAU rotation models.
 - **Live readouts**: each object's current distance from the Sun and from Earth, and how long light
   or radio signals take to cross it (Voyager 1 is now a light-day away).
 - **Swarms**: some 57,000 asteroids, Trojans, Kuiper belt objects and Oort cloud comets, each moving
@@ -148,8 +149,8 @@ The simulation and catalogue are plain Rust with native unit tests (`cargo test`
 among other things, Earth's position on 1 January 2000, the times of new and full Moons at
 eclipses, that the Moon's shadow falls on Earth at the solar eclipses of 2024–2026 and at no
 other time, the dates of Halley's Comet's 1835, 1910 and 1986 perihelia, the current distances
-of Eris, Sedna, Makemake and Haumea, and where JPL Horizons put the other moons in 1850, 2000 and
-2026.
+of Eris, Sedna, Makemake and Haumea, where JPL Horizons put the other moons in 1850, 2000 and
+2026, and where it puts the asteroids and trans-Neptunian objects in 1800, 2000, 2026 and 2050.
 
 ### Adding or correcting an annotation
 
@@ -163,7 +164,10 @@ hypothesis, and a hypothesis that leans on "a 2024 study" to name it.
 
 Facts were written from NASA, ESA, JPL, IAU and peer-reviewed sources and phrased conservatively;
 hypotheses are labelled by how settled they are, and the field moves quickly. Positions of the
-planets are good to well under a degree for 1800–2050. The other moons are drawn at squeezed
+planets are good to well under a degree for 1800–2050. Ceres, Vesta and the trans-Neptunian
+objects each run on one fixed ellipse, with mean elements fitted to JPL Horizons positions a year
+apart over 1800–2050: the trans-Neptunian objects stay within 0.05° of Horizons throughout, and
+Ceres and Vesta, which Jupiter perturbs, within 0.8°. The other moons are drawn at squeezed
 distances from their planets but in their true directions from them, as JPL Horizons gives them:
 within 2° for the Galilean moons, Phobos, Deimos, Enceladus, Miranda, Triton and Charon, and
 within 4° for Titan and Iapetus, whose orbits are eccentric, and for Mimas. Phobos's spiral

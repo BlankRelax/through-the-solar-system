@@ -122,8 +122,12 @@ pub enum OrbitSpec {
     /// JPL "Approximate Positions of the Planets", valid 1800–2050:
     /// a, e, I, L, ϖ, Ω at J2000 and their rates per century.
     Jpl([f64; 6], [f64; 6]),
-    /// Osculating elements at an epoch (decimal year), propagated as a fixed
-    /// ellipse: a [AU], e, i, Ω, ω, M [deg].
+    /// Elements at an epoch (decimal year), propagated as a fixed ellipse:
+    /// a [AU], e, i, Ω, ω, M [deg]. For the asteroids and trans-Neptunian
+    /// objects they are mean elements fitted to JPL Horizons positions a
+    /// year apart over 1800–2050, which hold the ellipse to within 0.05°
+    /// of Horizons (0.8° for Ceres and Vesta, which Jupiter swings about);
+    /// the osculating elements of any one date drift off by degrees.
     Classical { a: f64, e: f64, i: f64, node: f64, peri: f64, m: f64, epoch: f64 },
     /// A comet whose orbit the planets keep changing: one set of elements
     /// per return, in date order. Each serves from the aphelion before its
@@ -943,7 +947,7 @@ pub static BODIES: &[Body] = &[
         parent: Some("sun"),
         tagline: "The largest object in the asteroid belt, with salty deposits that glitter on its dark surface.",
         radius_km: 469.7,
-        motion: Motion::Orbit(OrbitSpec::Classical { a: 2.767_5, e: 0.078_5, i: 10.59, node: 80.27, peri: 73.6, m: 162.0, epoch: 2025.0 }),
+        motion: Motion::Orbit(OrbitSpec::Classical { a: 2.767_454, e: 0.078_121, i: 10.604_9, node: 81.674_1, peri: 70.140_0, m: 163.937_5, epoch: 2025.00068 }),
         spin: Spin::Iau { ra: 291.418, dec: 66.764, w0: 170.65, rate: 952.153_2 },
         look: Look {
             feature: feature::CERES,
@@ -980,7 +984,7 @@ pub static BODIES: &[Body] = &[
         parent: Some("sun"),
         tagline: "A battered protoplanet whose fragments land on Earth as meteorites.",
         radius_km: 286.0,
-        motion: Motion::Orbit(OrbitSpec::Classical { a: 2.361_5, e: 0.089_4, i: 7.14, node: 103.8, peri: 151.2, m: 40.0, epoch: 2025.0 }),
+        motion: Motion::Orbit(OrbitSpec::Classical { a: 2.361_709, e: 0.089_149, i: 7.131_9, node: 104.624_5, peri: 148.777_2, m: 300.816_5, epoch: 2025.00068 }),
         spin: Spin::Iau { ra: 309.031, dec: 42.235, w0: 285.39, rate: 1_617.332_942_8 },
         look: Look {
             color: [0.55, 0.52, 0.48],
@@ -1679,7 +1683,7 @@ pub static BODIES: &[Body] = &[
         parent: Some("sun"),
         tagline: "The most distant object ever explored up close: a pristine snowman of the early Solar System.",
         radius_km: 18.0,
-        motion: Motion::Orbit(OrbitSpec::Classical { a: 44.58, e: 0.034, i: 2.45, node: 159.0, peri: 175.0, m: 312.5, epoch: 2025.0 }),
+        motion: Motion::Orbit(OrbitSpec::Classical { a: 44.207_883, e: 0.037_483, i: 2.449_8, node: 159.053_2, peri: 184.113_0, m: 313.868_3, epoch: 2025.00068 }),
         spin: Spin::Simple { hours: 15.92 },
         look: Look {
             color: [0.62, 0.36, 0.26],
@@ -1717,7 +1721,7 @@ pub static BODIES: &[Body] = &[
         tagline: "A large Kuiper belt world with rings where rings should not be able to exist.",
         radius_km: 543.0,
         // JPL SBDB solution of 9 October 2026, epoch 2026 June 9.
-        motion: Motion::Orbit(OrbitSpec::Classical { a: 43.156, e: 0.035_2, i: 7.99, node: 188.92, peri: 163.21, m: 292.85, epoch: 2026.4353 }),
+        motion: Motion::Orbit(OrbitSpec::Classical { a: 43.311_858, e: 0.036_817, i: 7.990_0, node: 188.921_0, peri: 157.977_3, m: 296.269_3, epoch: 2025.00068 }),
         spin: Spin::Simple { hours: 17.68 },
         look: Look {
             feature: feature::ICY,
@@ -1761,7 +1765,7 @@ pub static BODIES: &[Body] = &[
         parent: Some("sun"),
         tagline: "A dwarf planet stretched into an egg by its fast spin — with a ring.",
         radius_km: 1_161.0,
-        motion: Motion::Orbit(OrbitSpec::Classical { a: 43.1, e: 0.195, i: 28.2, node: 121.8, peri: 239.0, m: 223.0, epoch: 2025.0 }),
+        motion: Motion::Orbit(OrbitSpec::Classical { a: 43.084_532, e: 0.195_206, i: 28.204_0, node: 121.955_8, peri: 239.966_7, m: 222.208_8, epoch: 2025.00068 }),
         spin: Spin::Simple { hours: 3.915 },
         look: Look {
             feature: feature::ICY,
@@ -1796,7 +1800,7 @@ pub static BODIES: &[Body] = &[
         parent: Some("sun"),
         tagline: "A bright, reddish dwarf planet discovered around Easter 2005.",
         radius_km: 715.0,
-        motion: Motion::Orbit(OrbitSpec::Classical { a: 45.43, e: 0.161, i: 28.98, node: 79.62, peri: 297.24, m: 163.4, epoch: 2025.0 }),
+        motion: Motion::Orbit(OrbitSpec::Classical { a: 45.486_115, e: 0.160_497, i: 29.001_4, node: 79.450_1, peri: 296.091_7, m: 169.393_1, epoch: 2025.00068 }),
         spin: Spin::Simple { hours: 22.83 },
         look: Look {
             feature: feature::ICY,
@@ -1834,7 +1838,7 @@ pub static BODIES: &[Body] = &[
         parent: Some("sun"),
         tagline: "The discovery that cost Pluto its planet status.",
         radius_km: 1_163.0,
-        motion: Motion::Orbit(OrbitSpec::Classical { a: 67.86, e: 0.436, i: 44.04, node: 35.95, peri: 151.6, m: 210.6, epoch: 2025.0 }),
+        motion: Motion::Orbit(OrbitSpec::Classical { a: 67.852_443, e: 0.437_947, i: 43.992_5, node: 35.976_7, peri: 151.257_9, m: 209.847_1, epoch: 2025.00068 }),
         spin: Spin::Simple { hours: 378.9 },
         look: Look {
             feature: feature::ICY,
@@ -1872,7 +1876,7 @@ pub static BODIES: &[Body] = &[
         tagline: "A deep-red world almost 90 AU out, named by a public vote.",
         radius_km: 615.0,
         // JPL SBDB solution of 27 August 2026, epoch 2026 June 9.
-        motion: Motion::Orbit(OrbitSpec::Classical { a: 66.867, e: 0.504_3, i: 30.90, node: 336.84, peri: 206.62, m: 111.66, epoch: 2026.4353 }),
+        motion: Motion::Orbit(OrbitSpec::Classical { a: 67.077_907, e: 0.503_730, i: 30.803_0, node: 336.839_6, peri: 207.016_2, m: 109.940_3, epoch: 2025.00068 }),
         // The K2 light curve allows 22.4 or 44.8 hours (Pál et al. 2016).
         spin: Spin::Simple { hours: 22.4 },
         look: Look {
@@ -1913,7 +1917,7 @@ pub static BODIES: &[Body] = &[
         tagline: "Pluto's opposite number: the same orbit, half a turn out of step, with a moon nearly half its size.",
         radius_km: 455.0,
         // JPL SBDB solution of 6 June 2026, epoch 2026 June 9.
-        motion: Motion::Orbit(OrbitSpec::Classical { a: 39.377, e: 0.220_5, i: 20.56, node: 268.41, peri: 73.57, m: 189.10, epoch: 2026.4353 }),
+        motion: Motion::Orbit(OrbitSpec::Classical { a: 39.271_364, e: 0.223_981, i: 20.567_6, node: 268.589_0, peri: 73.084_2, m: 187.530_6, epoch: 2025.00068 }),
         // Poorly known: light curves hint at about 10 hours (Ortiz et al. 2011).
         spin: Spin::Simple { hours: 10.0 },
         look: Look {
@@ -2154,7 +2158,7 @@ pub static BODIES: &[Body] = &[
         parent: Some("sun"),
         tagline: "A red world on an enormous orbit that never comes near the planets.",
         radius_km: 500.0,
-        motion: Motion::Orbit(OrbitSpec::Classical { a: 506.0, e: 0.849, i: 11.93, node: 144.2, peri: 311.3, m: 358.4, epoch: 2025.0 }),
+        motion: Motion::Orbit(OrbitSpec::Classical { a: 510.900_8, e: 0.850_819, i: 11.928_5, node: 144.401_6, peri: 311.213_2, m: 358.408_5, epoch: 2025.00068 }),
         spin: Spin::Simple { hours: 10.3 },
         look: Look {
             feature: feature::ICY,
