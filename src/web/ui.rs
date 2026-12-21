@@ -103,6 +103,9 @@ const TEMPLATE: &str = r#"
 </div>
 "#;
 
+/// Added to the panel's kind line once its object is in the journal.
+const IN_JOURNAL: &str = " · in your journal";
+
 pub struct Ui {
     doc: Document,
     pub root: HtmlElement,
@@ -384,7 +387,7 @@ impl Ui {
             (Kind::Star, _) => "Our star".to_string(),
             _ => b.kind.label().to_string(),
         };
-        let kind_line = if visited { format!("{kind_line} · in your journal") } else { kind_line };
+        let kind_line = if visited { format!("{kind_line}{IN_JOURNAL}") } else { kind_line };
         add(&head, &el("p", "tss-kind", Some(&kind_line)));
         let h = el("h2", "", Some(b.name));
         h.set_id("tss-panel-title");
@@ -465,6 +468,18 @@ impl Ui {
         if let Some(live) = &self.live {
             live.set_hidden(text.is_empty());
             set_text(live, &mut self.texts[4], text);
+        }
+    }
+
+    /// The panel's object has just been charted: its kind line says so at
+    /// once, as it would had the panel been opened afterwards. Arriving
+    /// charts the object, but its panel was built when the trip began, and
+    /// said nothing of the journal until the object was selected again.
+    pub fn mark_charted(&self) {
+        let Ok(Some(kind)) = self.panel_scroll.query_selector(".tss-kind") else { return };
+        let text = kind.text_content().unwrap_or_default();
+        if !self.panel.hidden() && !text.ends_with(IN_JOURNAL) {
+            kind.set_text_content(Some(&format!("{text}{IN_JOURNAL}")));
         }
     }
 
