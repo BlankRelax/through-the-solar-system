@@ -583,6 +583,220 @@ mod tests {
     }
 
     #[test]
+    fn planets_are_where_jpl_horizons_puts_them() {
+        // Each planet's heliocentric position from JPL Horizons (DE441; J2000
+        // ecliptic, AU) on 1 January 1800, 1 January 1900, 1.5 January 2000,
+        // 22 December 2026 and 31 December 2050: the Earth–Moon barycentre
+        // for Earth, which is what its elements describe, and the Pluto
+        // system's for Pluto. The approximate elements hold the planets to a
+        // few hundredths of a degree over the whole range, and Jupiter and
+        // Saturn, whose pull on each other the elements only average, to
+        // 0.09° and 0.16°.
+        const DATES: [f64; 5] = [2_378_496.5, 2_415_020.5, 2_451_545.0, 2_461_396.5, 2_470_171.5];
+        let horizons: [(&str, f64, [[f64; 3]; 5]); 9] = [
+            (
+                "mercury",
+                0.05,
+                [
+                    [-0.21102, 0.25049, 0.03987],
+                    [-0.38738, -0.16265, 0.02239],
+                    [-0.13009, -0.44729, -0.02460],
+                    [-0.15232, -0.43979, -0.02197],
+                    [-0.38871, -0.01350, 0.03452],
+                ],
+            ),
+            (
+                "venus",
+                0.05,
+                [
+                    [-0.61467, 0.37005, 0.04043],
+                    [0.69985, -0.19368, -0.04305],
+                    [-0.71830, -0.03265, 0.04101],
+                    [-0.41406, 0.58631, 0.03195],
+                    [-0.58189, 0.41978, 0.03936],
+                ],
+            ),
+            (
+                "earth",
+                0.05,
+                [
+                    [-0.22499, 0.95712, 0.00042],
+                    [-0.19689, 0.96332, 0.00021],
+                    [-0.17716, 0.96722, 0.0],
+                    [0.00414, 0.98374, -0.00006],
+                    [-0.14991, 0.97187, -0.00011],
+                ],
+            ),
+            (
+                "mars",
+                0.05,
+                [
+                    [-1.09627, -1.10940, 0.00426],
+                    [0.43537, -1.35251, -0.03908],
+                    [1.39072, -0.01342, -0.03447],
+                    [-0.91684, 1.35903, 0.05096],
+                    [1.01342, 1.05563, -0.00266],
+                ],
+            ),
+            (
+                "jupiter",
+                0.12,
+                [
+                    [-0.02950, 5.13225, -0.01979],
+                    [-3.01604, -4.46019, 0.08580],
+                    [4.00118, 2.93858, -0.10179],
+                    [-3.93997, 3.59298, 0.07323],
+                    [-4.45391, 2.97836, 0.08715],
+                ],
+            ),
+            (
+                "saturn",
+                0.2,
+                [
+                    [-5.68611, 7.11000, 0.09822],
+                    [-0.36697, -10.05835, 0.19158],
+                    [6.40641, 6.56999, -0.36908],
+                    [9.13710, 2.21260, -0.40225],
+                    [6.33385, -7.64296, -0.11998],
+                ],
+            ),
+            (
+                "uranus",
+                0.05,
+                [
+                    [-18.27117, 0.98167, 0.24201],
+                    [-6.47926, -17.85344, 0.01776],
+                    [14.43186, -13.73432, -0.23814],
+                    [8.64022, 17.39910, -0.04741],
+                    [-18.09659, 2.59568, 0.24392],
+                ],
+            ),
+            (
+                "neptune",
+                0.05,
+                [
+                    [-20.31024, -22.49417, 0.93091],
+                    [1.51488, 29.82557, -0.64911],
+                    [16.81205, -24.99176, 0.12722],
+                    [29.82243, 1.63853, -0.72100],
+                    [16.44953, 24.85275, -0.89090],
+                ],
+            ),
+            (
+                "pluto",
+                0.05,
+                [
+                    [36.32750, -16.70039, -8.71722],
+                    [10.29715, 45.14573, -7.81389],
+                    [-9.87535, -27.95880, 5.85045],
+                    [20.18356, -29.28246, -2.70422],
+                    [37.95304, -14.36330, -9.44170],
+                ],
+            ),
+        ];
+        for (id, tolerance, places) in horizons {
+            let i = index_of(id).unwrap();
+            for (jd, place) in DATES.into_iter().zip(places) {
+                let p = Sim::new(jd - 2_451_545.0).states[i].au;
+                let h = DVec3::from(place);
+                let off = p.angle_between(h).to_degrees();
+                assert!(off < tolerance, "{id} on JD {jd}: {off:.3}° from where Horizons has it");
+                let radial = (p.length() / h.length() - 1.0).abs();
+                assert!(radial < 0.002, "{id} on JD {jd}: {:.4} AU from the Sun against Horizons' {:.4}", p.length(), h.length());
+            }
+        }
+    }
+
+    #[test]
+    fn planets_show_the_right_face_to_the_sun() {
+        // The point under the Sun on Earth, Mars, Jupiter and Saturn from JPL
+        // Horizons: the sub-observer point seen from the Sun's centre, as
+        // planetodetic longitude (east for Earth, west for the others) and
+        // latitude in degrees, with the light time in minutes, on 2 January
+        // 1800, 1 January 1900, 1.5 January 2000, 22 December 2026 and
+        // 31 December 2050. Horizons gives the point for the moment the light
+        // left the planet, so the game is read that many minutes earlier.
+        // The game's clock is UTC where the IAU rotation models count TT,
+        // about 70 s on (0.7° of Jupiter's spin), and the IAU expression for
+        // Earth is an approximation that leaves precession out, 1.6° by
+        // 1800; everything else agrees to a quarter of a degree.
+        const DATES: [f64; 5] = [2_378_497.5, 2_415_020.5, 2_451_545.0, 2_461_396.5, 2_470_171.5];
+        let horizons: [(&str, bool, f64, [[f64; 3]; 5]); 4] = [
+            (
+                "earth",
+                true,
+                2.0,
+                [
+                    [183.115996, -23.111858, 8.17720244],
+                    [182.907585, -23.201953, 8.17757596],
+                    [2.869866, -23.171323, 8.17808762],
+                    [181.629403, -23.578112, 8.18137054],
+                    [182.739401, -23.231202, 8.17814938],
+                ],
+            ),
+            (
+                "mars",
+                false,
+                0.5,
+                [
+                    [24.876663, 15.917047, 12.96127669],
+                    [315.553434, -9.516315, 11.82143614],
+                    [35.996227, -25.373976, 11.57028968],
+                    [6.493295, 15.717851, 13.64082169],
+                    [76.285634, -15.643226, 12.17016147],
+                ],
+            ),
+            (
+                "jupiter",
+                false,
+                1.0,
+                [
+                    [268.684414, 2.595883, 42.68748904],
+                    [228.049851, -3.522175, 44.78493346],
+                    [42.616458, 3.501802, 41.29578448],
+                    [104.853095, -0.025384, 44.35107290],
+                    [209.543143, -0.556221, 44.56675811],
+                ],
+            ),
+            (
+                "saturn",
+                false,
+                1.0,
+                [
+                    [186.060151, -22.346983, 75.72206255],
+                    [150.544387, 31.653946, 83.72356433],
+                    [263.022613, -25.016372, 76.37982690],
+                    [149.029964, -10.845480, 78.25888373],
+                    [241.832124, 21.988507, 82.56107576],
+                ],
+            ),
+        ];
+        for (id, east, tolerance, points) in horizons {
+            let i = index_of(id).unwrap();
+            // Horizons' latitude is planetodetic; on the flattened giants the
+            // planetocentric one, which the direction of the Sun gives, lies
+            // a few degrees nearer the equator.
+            let flattening = f64::from(BODIES[i].look.shape[1]);
+            for (jd, [lon, lat, light_minutes]) in DATES.into_iter().zip(points) {
+                let st = Sim::new(jd - 2_451_545.0 - light_minutes / 1_440.0).states[i];
+                let to_sun = -st.pos.normalize();
+                // Longitude runs east from the prime meridian (frame.x) toward
+                // -frame.z, as the sphere mesh is laid out.
+                let game_lon = (-to_sun.dot(st.frame.z)).atan2(to_sun.dot(st.frame.x)).to_degrees();
+                let game_lat = to_sun.dot(st.frame.y).asin().to_degrees();
+                let east_lon = if east { lon } else { -lon };
+                let off = (game_lon - east_lon + 540.0).rem_euclid(360.0) - 180.0;
+                assert!(off.abs() < tolerance, "{id} on JD {jd}: the Sun stands {off:.2}° in longitude from where Horizons puts it");
+                let centric = (lat.to_radians().tan() * flattening * flattening).atan().to_degrees();
+                assert!(
+                    (game_lat - centric).abs() < 0.5,
+                    "{id} on JD {jd}: the Sun stands at latitude {game_lat:.2}°, Horizons' {centric:.2}°"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn a_visitor_stands_beside_the_object_it_visits() {
         // From each object's arrival view the visitor is as many true radii
         // from it as it stands drawn radii, so its distance from the Sun is

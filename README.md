@@ -36,8 +36,8 @@ Written in Rust, compiled to WebAssembly, drawn with WebGL2.
 - **Rendering**: real texture maps for the Sun, planets and Moon; procedural surfaces for the
   other moons and dwarf planets (Io's volcanoes, Europa's cracks, Enceladus's tiger stripes,
   Iapetus's dark face and ridge, Pluto's heart, Charon's red pole and more); Earth's night lights, clouds and ocean glint; ring
-  shadows on Saturn and Saturn's shadow on its rings; eclipses cast by moons; atmospheres seen
-  edge-on; the tails of Halley and 3I/ATLAS when they near the Sun; the Milky Way in its true place
+  shadows on Saturn and Saturn's shadow on its rings; eclipses cast by moons, and the copper glow
+  of the Moon in Earth's shadow; atmospheres seen edge-on; the tails of Halley and 3I/ATLAS when they near the Sun; the Milky Way in its true place
   on the sky.
 - **A journal**: fly close to an object (or arrive at a region) to chart it; progress is kept in
   the browser.
@@ -146,11 +146,12 @@ scripts/        build.mjs (the web build), check.mjs (the browser check)
 ```
 
 The simulation and catalogue are plain Rust with native unit tests (`cargo test`), which check,
-among other things, Earth's position on 1 January 2000, the times of new and full Moons at
-eclipses, that the Moon's shadow falls on Earth at the solar eclipses of 2024–2026 and at no
-other time, the dates of Halley's Comet's 1835, 1910 and 1986 perihelia, the current distances
-of Eris, Sedna, Makemake and Haumea, where JPL Horizons put the other moons in 1850, 2000 and
-2026, and where it puts the asteroids and trans-Neptunian objects in 1800, 2000, 2026 and 2050.
+among other things, where JPL Horizons puts the planets in 1800, 1900, 2000, 2026 and 2050 and which
+face Earth, Mars, Jupiter and Saturn turn to the Sun on those dates, the times of new and full Moons
+at eclipses, that the Moon's shadow falls on Earth at the solar eclipses of 2024–2026 and at no
+other time, the dates of Halley's Comet's 1835, 1910 and 1986 perihelia, the current distances of
+Eris, Sedna, Makemake and Haumea, where JPL Horizons put the other moons in 1850, 2000 and 2026, and
+where it puts the asteroids and trans-Neptunian objects in 1800, 2000, 2026 and 2050.
 
 ### Adding or correcting an annotation
 
@@ -164,17 +165,17 @@ hypothesis, and a hypothesis that leans on "a 2024 study" to name it.
 
 Facts were written from NASA, ESA, JPL, IAU and peer-reviewed sources and phrased conservatively;
 hypotheses are labelled by how settled they are, and the field moves quickly. Positions of the
-planets are good to well under a degree for 1800–2050. Ceres, Vesta and the trans-Neptunian
-objects each run on one fixed ellipse, with mean elements fitted to JPL Horizons positions a year
-apart over 1800–2050: the trans-Neptunian objects stay within 0.05° of Horizons throughout, and
-Ceres and Vesta, which Jupiter perturbs, within 0.8°. The other moons are drawn at squeezed
-distances from their planets but in their true directions from them, as JPL Horizons gives them:
-within 2° for the Galilean moons, Phobos, Deimos, Enceladus, Miranda, Triton and Charon, and
-within 4° for Titan and Iapetus, whose orbits are eccentric, and for Mimas. Phobos's spiral
-inward, which speeds it up, and the 44° swing to and fro every 70 years that Mimas's resonance
-with Tethys gives it are both modelled. Spacecraft positions are approximate, and Planet Nine's
-position is illustrative only, since it may not exist. Corrections are welcome as issues or pull
-requests.
+planets stay within 0.2° of JPL Horizons over 1800–2050 (Saturn, which Jupiter swings about most,
+strays furthest; the other planets stay within 0.1°). Ceres, Vesta and the trans-Neptunian objects
+each run on one fixed ellipse, with mean elements fitted to JPL Horizons positions a year apart over
+1800–2050: the trans-Neptunian objects stay within 0.05° of Horizons throughout, and Ceres and
+Vesta, which Jupiter perturbs, within 0.8°. The other moons are drawn at squeezed distances from
+their planets but in their true directions from them, as JPL Horizons gives them: within 2° for the
+Galilean moons, Phobos, Deimos, Enceladus, Miranda, Triton and Charon, and within 4° for Titan and
+Iapetus, whose orbits are eccentric, and for Mimas. Phobos's spiral inward, which speeds it up, and
+the 44° swing to and fro every 70 years that Mimas's resonance with Tethys gives it are both
+modelled. Spacecraft positions are approximate, and Planet Nine's position is illustrative only,
+since it may not exist. Corrections are welcome as issues or pull requests.
 
 ## Credits and licence
 

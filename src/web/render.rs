@@ -19,6 +19,12 @@ const NEAR: f32 = 1e-5;
 const FAR: f32 = 1e6;
 /// Floats per marker record: position (3), colour (3), size, shape.
 const MARKER_FLOATS: usize = 8;
+/// What lights the Moon in Earth's umbra, as a share of full sunlight on its
+/// albedo: a dim copper, about a quarter as bright in red as the full Moon
+/// and a tenth in green, which is how a total lunar eclipse photographs.
+/// Sunlight at the Moon is really some ten thousand times fainter in the
+/// umbra, which drawn as it is would be black.
+const LUNAR_UMBRA: [f32; 3] = [0.3, 0.085, 0.035];
 
 struct Mesh {
     vao: WebGlVertexArrayObject,
@@ -773,6 +779,13 @@ impl Renderer {
         // The Sun's true angular radius from the body sets the penumbra's width.
         pr.f1(gl, "u_sunAngular", (astro::SUN_RADIUS_AU / st.au.length().max(astro::SUN_RADIUS_AU)) as f32);
         pr.f1(gl, "u_sunlight", st.sunlight as f32);
+        // Earth's atmosphere bends sunset-red sunlight across the whole of its
+        // shadow at the Moon's distance, so the eclipsed Moon glows copper
+        // rather than going black. The giant planets' shadows are far too wide
+        // at their moons for their air to light more than the edge, and the
+        // other planets with moons have next to none.
+        let umbra = if matches!(b.motion, Motion::Lunar) { LUNAR_UMBRA } else { [0.0; 3] };
+        pr.rgb(gl, "u_umbra", umbra);
 
         // Shadow casters tested per fragment: a planet's largest moons, where
         // they really are and as big as they really are for the planet as
