@@ -23,6 +23,8 @@ uniform float u_detail;    // the body's size on screen, 0–1: a small disc ski
 uniform vec3 u_sun;        // Sun centre relative to the camera (moved for moons, see Sim::light_source)
 uniform float u_sunAngular; // the Sun's angular radius from this body, radians
 uniform float u_sunlight;  // how much of the Sun a moon sees past its planet, 0–1
+uniform vec3 u_umbra;      // what lights a moon in its planet's shadow: sunlight bent through the
+                           // planet's air, reddened (Renderer::draw_body); black for the rest
 uniform vec4 u_occ[4];     // shadow casters: centre (camera-relative), radius; moons at their true
                            // distance and size for the planet as drawn (Sim::shadow_caster)
 uniform int u_occN;
@@ -253,6 +255,10 @@ void main() {
     float lit = max(ndl, 0.0) * shadow;
     col = albedo * (lit * 1.2 + 0.018);
   }
+  // In its planet's shadow a moon still catches the sunlight the planet's
+  // atmosphere bends round the limb, reddened on the way, from the planet's
+  // direction, which is the Sun's: the eclipsed Moon turns copper, not black.
+  col += albedo * u_umbra * max(ndl, 0.0) * (1.0 - u_sunlight);
 
   if (u_atmo.a > 0.0) {
     float rim = pow(1.0 - mu, 2.5) * u_atmo.a * smoothstep(-0.25, 0.45, ndl);
