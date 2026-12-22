@@ -146,12 +146,12 @@ scripts/        build.mjs (the web build), check.mjs (the browser check)
 ```
 
 The simulation and catalogue are plain Rust with native unit tests (`cargo test`), which check,
-among other things, where JPL Horizons puts the planets in 1800, 1900, 2000, 2026 and 2050, the
-times of new and full Moons at eclipses, that the Moon's shadow falls on Earth at the solar eclipses
-of 2024–2026 and at no other time, the dates of Halley's Comet's 1835, 1910 and 1986 perihelia, the
-current distances of Eris, Sedna, Makemake and Haumea, where JPL Horizons put the other moons in
-1850, 2000 and 2026, and where it puts the asteroids and trans-Neptunian objects in 1800, 2000, 2026
-and 2050.
+among other things, where JPL Horizons puts the planets in 1800, 1900, 2000, 2026 and 2050 and which
+face Earth, Mars, Jupiter and Saturn turn to the Sun on those dates, the times of new and full Moons
+at eclipses, that the Moon's shadow falls on Earth at the solar eclipses of 2024–2026 and at no
+other time, the dates of Halley's Comet's 1835, 1910 and 1986 perihelia, the current distances of
+Eris, Sedna, Makemake and Haumea, where JPL Horizons put the other moons in 1850, 2000 and 2026, and
+where it puts the asteroids and trans-Neptunian objects in 1800, 2000, 2026 and 2050.
 
 ### Adding or correcting an annotation
 
