@@ -1117,8 +1117,19 @@ impl App {
             _ => {
                 let de = (au - earth).length();
                 let what = if b.kind == Kind::Spacecraft { "radio signals take" } else { "light takes" };
+                // A moon with more than half the Sun hidden behind its planet
+                // is drawn all but black (the Moon in copper), which could
+                // pass for a fault: the panel says what is happening.
+                let shadow = match (b.motion, self.sim.parent[i]) {
+                    (Motion::Moon { .. } | Motion::Lunar, Some(p)) if self.sim.states[i].sunlight < 0.5 => {
+                        let planet = BODIES[p].name.trim_start_matches("The ");
+                        let event = if matches!(b.motion, Motion::Lunar) { ": a lunar eclipse" } else { "" };
+                        format!(" In {planet}'s shadow{event}.")
+                    }
+                    _ => String::new(),
+                };
                 format!(
-                    "Right now: {} from the Sun · {} from Earth · {what} {} to reach Earth.",
+                    "Right now: {} from the Sun · {} from Earth · {what} {} to reach Earth.{shadow}",
                     fmt_au(au.length()),
                     fmt_au(de),
                     fmt_duration(de * astro::LIGHT_SECONDS_PER_AU)
