@@ -36,8 +36,8 @@ Written in Rust, compiled to WebAssembly, drawn with WebGL2.
 - **Rendering**: real texture maps for the Sun, planets and Moon; procedural surfaces for the
   other moons and dwarf planets (Io's volcanoes, Europa's cracks, Enceladus's tiger stripes,
   Iapetus's dark face and ridge, Pluto's heart, Charon's red pole and more); Earth's night lights, clouds and ocean glint; ring
-  shadows on Saturn and Saturn's shadow on its rings; eclipses cast by moons; atmospheres seen
-  edge-on; the tails of Halley and 3I/ATLAS when they near the Sun; the Milky Way in its true place
+  shadows on Saturn and Saturn's shadow on its rings; eclipses cast by moons, and the copper glow
+  of the Moon in Earth's shadow; atmospheres seen edge-on; the tails of Halley and 3I/ATLAS when they near the Sun; the Milky Way in its true place
   on the sky.
 - **A journal**: fly close to an object (or arrive at a region) to chart it; progress is kept in
   the browser.
