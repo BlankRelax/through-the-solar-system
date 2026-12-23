@@ -143,6 +143,9 @@ pub struct Ui {
     /// button that opened it, or the game itself.
     returns: Option<HtmlElement>,
     texts: [String; 5],
+    /// The panel or the notice has appeared, gone or changed since the
+    /// labels last made way for them; see `take_change`.
+    changed: bool,
 }
 
 fn find(root: &HtmlElement, sel: &str) -> HtmlElement {
@@ -254,6 +257,7 @@ impl Ui {
             journal_items,
             returns: None,
             texts: Default::default(),
+            changed: true,
             root,
         };
         ui.update_inert(); // the title card is up
@@ -518,6 +522,7 @@ impl Ui {
         self.panel.set_attribute("aria-labelledby", "tss-panel-title").ok();
         self.panel_scroll.set_scroll_top(0);
         self.mark_selected_label(Some(i));
+        self.changed = true;
         if refocus {
             focus_quietly(&self.root);
         }
@@ -546,6 +551,7 @@ impl Ui {
         self.panel.set_hidden(true);
         self.live = None;
         self.mark_selected_label(None);
+        self.changed = true;
     }
 
     pub fn panel_open(&self) -> bool {
@@ -558,13 +564,22 @@ impl Ui {
         self.toast.set_text_content(Some(text));
         self.toast.class_list().add_1("is-on").ok();
         self.toast_until = now + 3800.0;
+        self.changed = true;
     }
 
     pub fn tick(&mut self, now: f64) {
         if self.toast_until > 0.0 && now > self.toast_until {
             self.toast.class_list().remove_1("is-on").ok();
             self.toast_until = 0.0;
+            self.changed = true;
         }
+    }
+
+    /// Whether the panel or the notice has appeared, gone or changed since
+    /// this was last asked: the labels are placed around them from what
+    /// `obstacles` measured, which is remeasured at once when this is true.
+    pub fn take_change(&mut self) -> bool {
+        std::mem::replace(&mut self.changed, false)
     }
 
     pub fn hide_intro(&self) {
