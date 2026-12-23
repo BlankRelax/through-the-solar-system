@@ -359,6 +359,7 @@ impl App {
         if now_ms - self.hud_ms > 100.0 {
             self.hud_ms = now_ms;
             self.update_hud();
+            self.ui.measure_labels();
             self.obstacles = self.ui.obstacles();
             self.frame_goal = self.framing_goal();
         }
@@ -1036,8 +1037,7 @@ impl App {
                         _ => {}
                     }
                 }
-                let lw = b.name.chars().count() as f64 * 7.2 + 16.0;
-                let lh = 22.0;
+                let (lw, lh) = self.ui.label_size(i);
                 let candidates = [
                     (x, y + r + 6.0),
                     (x, y - r - 6.0 - lh),
@@ -1047,7 +1047,9 @@ impl App {
                 if visible {
                     for (lx, ly) in candidates {
                         let rect = (lx - lw / 2.0, ly, lx + lw / 2.0, ly + lh);
-                        let fits = rect.0 > -lw * 0.4 && rect.2 < w + lw * 0.4 && rect.1 > 0.0 && rect.3 < h;
+                        // Whole on screen: the layer clips a label that
+                        // crosses an edge to its last letters.
+                        let fits = rect.0 >= 0.0 && rect.2 <= w && rect.1 >= 0.0 && rect.3 <= h;
                         let hits = |list: &[(f64, f64, f64, f64)]| {
                             list.iter().any(|p| rect.0 < p.2 && rect.2 > p.0 && rect.1 < p.3 && rect.3 > p.1)
                         };

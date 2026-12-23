@@ -113,6 +113,10 @@ pub struct Ui {
     labels_layer: HtmlElement,
     labels: Vec<Option<HtmlElement>>,
     label_shown: Vec<Option<(i32, i32)>>,
+    /// Each label's size on screen (width, height, CSS px), measured once
+    /// the browser has laid the labels out; see `measure_labels`.
+    label_size: Vec<(f64, f64)>,
+    labels_measured: bool,
     hud: HtmlElement,
     bar: HtmlElement,
     date: HtmlElement,
@@ -152,6 +156,12 @@ pub fn focus_quietly(el: &HtmlElement) {
     let opts = FocusOptions::new();
     opts.set_prevent_scroll(true);
     el.focus_with_options(&opts).ok();
+}
+
+/// A label's size before it has been measured: 7.2 px a character of 12 px
+/// monospace, 16 px of padding, 24 px tall.
+fn estimated_label_size(b: &Body) -> (f64, f64) {
+    (b.name.chars().count() as f64 * 7.2 + 16.0, 24.0)
 }
 
 fn set_text(el: &HtmlElement, last: &mut String, text: String) {
@@ -212,12 +222,14 @@ impl Ui {
         // iPhone) gets no button for it.
         let fullscreen = find(&root, "[data-action=fullscreen]");
         fullscreen.set_hidden(!doc.fullscreen_enabled());
-        let ui = Ui {
+        let mut ui = Ui {
             doc: doc.clone(),
             canvas,
             labels_layer: layer,
             labels,
             label_shown: vec![None; BODIES.len()],
+            label_size: BODIES.iter().map(estimated_label_size).collect(),
+            labels_measured: false,
             hud: find(&root, ".tss-hud"),
             bar: find(&root, ".tss-bar"),
             date: find(&root, ".tss-date"),
@@ -245,6 +257,7 @@ impl Ui {
             root,
         };
         ui.update_inert(); // the title card is up
+        ui.measure_labels();
         ui
     }
 
@@ -312,6 +325,52 @@ impl Ui {
             .filter(|r| r.width() > 0.0 && r.height() > 0.0)
             .map(|r| (r.left() - origin.left(), r.top() - origin.top(), r.right() - origin.left(), r.bottom() - origin.top()))
             .collect()
+    }
+
+    /// The size (width, height) of body `i`'s label in CSS pixels.
+    pub fn label_size(&self, i: usize) -> (f64, f64) {
+        self.label_size[i]
+    }
+
+    /// Measures the labels as the browser lays them out. The estimate they
+    /// were placed by (`estimated_label_size`) was 2 px short in height and,
+    /// for a planet, whose label is set larger, up to 2.4 px in width, so
+    /// labels placed edge to edge overlapped by that much; on a touch
+    /// screen, where a label is 28 px tall to give a finger something to
+    /// land on, by 6 px. The font differs from one machine to the next too.
+    /// Nothing has a size until the game is laid out (a container that is
+    /// `display: none` when the game starts), so this is tried again each
+    /// tick until it succeeds.
+    pub fn measure_labels(&mut self) {
+        if self.labels_measured {
+            return;
+        }
+        // Every hidden label is shown, all are measured in one layout, and
+        // those are hidden again before anything is painted.
+        let hidden: Vec<bool> = self.labels.iter().map(|l| l.as_ref().is_none_or(|l| l.hidden())).collect();
+        let show = |labels: &[Option<HtmlElement>], on: bool| {
+            for (el, &was_hidden) in labels.iter().zip(&hidden) {
+                if let (Some(el), true) = (el, was_hidden) {
+                    el.set_hidden(!on);
+                }
+            }
+        };
+        show(&self.labels, true);
+        let sizes: Vec<(f64, f64)> = self
+            .labels
+            .iter()
+            .map(|l| {
+                l.as_ref().map_or((0.0, 0.0), |l| {
+                    let r = l.get_bounding_client_rect();
+                    (r.width(), r.height())
+                })
+            })
+            .collect();
+        show(&self.labels, false);
+        if sizes.iter().all(|&(w, h)| w > 0.0 && h > 0.0) {
+            self.label_size = sizes;
+            self.labels_measured = true;
+        }
     }
 
     /// Show the label of body `i` at (x, y) CSS pixels, or hide it.
