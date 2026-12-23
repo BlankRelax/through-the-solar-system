@@ -1,10 +1,12 @@
 // Opens the built game (dist/) in headless Chrome, checks that hiding the
 // labels keeps keyboard focus in the game, flies to a series of objects,
 // checking that each trip arrives and is charted (and that the notice on
-// arrival says so) and that the readout puts you at the object's distance
-// from the Sun, and saves a screenshot of each to .check/; then loses
-// the WebGL context and checks that the game comes back. Fails on any
-// console error, page exception or WebGL error.
+// arrival says so), that the readout puts you at the object's distance
+// from the Sun and that every label shown is whole, apart from the others
+// and off the readout, controls, panel and notice, and saves a screenshot
+// of each to .check/; then loses the WebGL context and checks that the
+// game comes back. Fails on any console error, page exception or WebGL
+// error.
 //
 //   node scripts/build.mjs && node scripts/check.mjs [ids...]
 //   PAGE=file:///.../dist-single/through-the-solar-system.html node scripts/check.mjs earth
@@ -175,6 +177,28 @@ if (!focused) {
   if ((await shown()) === 0) problems.push('labels: pressing L again did not bring the labels back');
 }
 
+// Every label shown must lie whole within the game, clear of every other
+// label and of the readout, the control bar, an open panel and a notice
+// that is up (the game places them by their measured size: a pixel of
+// slack covers the rounding of their positions). Placed by an estimate of
+// their size, labels overlapped by 2 px, and 6 px on a phone, and a label
+// at an edge was cut to its last letters.
+const labelProblems = (where) => evaluate(`(() => {
+  const o = document.querySelector('.tss').getBoundingClientRect();
+  const rect = (e) => { const r = e.getBoundingClientRect(); return [r.left - o.left, r.top - o.top, r.right - o.left, r.bottom - o.top]; };
+  const meet = (a, b) => a[0] < b[2] - 1 && a[2] > b[0] + 1 && a[1] < b[3] - 1 && a[3] > b[1] + 1;
+  const blocks = ['.tss-hud', '.tss-bar', '.tss-panel:not([hidden])', '.tss-toast.is-on'].flatMap((s) => [...document.querySelectorAll(s)]).map(rect);
+  const labels = [...document.querySelectorAll('.tss-label:not([hidden])')].map((l) => ({ name: l.textContent, r: rect(l) }));
+  const problems = [];
+  for (const [k, a] of labels.entries()) {
+    if (a.r[0] < -1 || a.r[1] < -1 || a.r[2] > o.width + 1 || a.r[3] > o.height + 1) problems.push(a.name + ' runs off the edge');
+    if (blocks.some((b) => meet(a.r, b))) problems.push(a.name + ' lies over the readout, controls, panel or notice');
+    for (const b of labels.slice(k + 1)) if (meet(a.r, b.r)) problems.push(a.name + ' and ' + b.name + ' overlap');
+  }
+  return problems;
+})()`).then((list) => problems.push(...list.map((p) => `labels at ${where}: ${p}`)));
+await labelProblems('the overview');
+
 const ids = process.argv.slice(2);
 const stops = ids.length ? ids : ['sun', 'earth', 'moon', 'mars', 'jupiter', 'io', 'saturn', 'titan', 'uranus', 'neptune', 'pluto', 'asteroid-belt', 'kuiper-belt', 'heliosphere', 'oort-cloud'];
 // Every notice the toast shows, however briefly: one shown and replaced in
@@ -232,6 +256,7 @@ for (const [n, id] of stops.entries()) {
     const [a, b] = [here, there].map((s) => Number(s.replace(/,/g, '')));
     if (Math.abs(a - b) > digit * 1.01) problems.push(`at ${id} the readout says "${where}" but the panel "${live}"`);
   }
+  await labelProblems(id);
   await shot(`${String(n + 2).padStart(2, '0')}-${id}`);
 }
 
