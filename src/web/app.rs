@@ -357,6 +357,7 @@ impl App {
         }
         if tick || self.ui.take_change() {
             self.ui.measure_labels();
+            self.ui.place_toast();
             self.obstacles = self.ui.obstacles();
             self.frame_goal = self.framing_goal();
         }

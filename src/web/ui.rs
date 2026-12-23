@@ -105,6 +105,11 @@ const TEMPLATE: &str = r#"
 
 /// Added to the panel's kind line once its object is in the journal.
 const IN_JOURNAL: &str = " · in your journal";
+/// Where the notice sits when nothing is in its way: this far from the top,
+/// centred (the stylesheet's defaults for `--tss-toast-top` and
+/// `--tss-toast-left`), and this clear of the readout, a panel and the edges.
+const TOAST_TOP: f64 = 12.0;
+const TOAST_GAP: f64 = 8.0;
 
 pub struct Ui {
     doc: Document,
@@ -564,7 +569,56 @@ impl Ui {
         self.toast.set_text_content(Some(text));
         self.toast.class_list().add_1("is-on").ok();
         self.toast_until = now + 3800.0;
+        self.place_toast();
         self.changed = true;
+    }
+
+    /// Puts the notice where it covers nothing. It sits at the top, centred;
+    /// if that would run across the readout it moves to the right of the
+    /// readout or, when there is no room there, below it; and in either row
+    /// it keeps left of a panel open beside it. Fixed at the top centre, the
+    /// first notice of free flight ran 10 px into the readout on a screen
+    /// 1,280 px wide, and at 1,024 px an arrival notice lay across the
+    /// readout and the open panel both; on a phone, where the stylesheet
+    /// put it at the bottom instead, it lay across the three rows the
+    /// control bar wraps into, or across the panel's text. The position
+    /// goes to the stylesheet through two custom properties, set through
+    /// the CSSOM like the labels' transforms.
+    pub fn place_toast(&self) {
+        if !self.toast.class_list().contains("is-on") {
+            return;
+        }
+        let origin = self.root.get_bounding_client_rect();
+        let rel = |el: &HtmlElement| {
+            let r = el.get_bounding_client_rect();
+            (r.left() - origin.left(), r.top() - origin.top(), r.right() - origin.left(), r.bottom() - origin.top())
+        };
+        let (w, hud, toast) = (origin.width(), rel(&self.hud), self.toast.get_bounding_client_rect());
+        let (tw, th) = (toast.width(), toast.height());
+        let panel = (!self.panel.hidden()).then(|| rel(&self.panel));
+        // The columns a notice `th` tall at `top` may use: up to a panel on the same rows.
+        let span = |top: f64| match panel {
+            Some(p) if p.1 < top + th && p.3 > top => (TOAST_GAP, p.0 - TOAST_GAP),
+            _ => (TOAST_GAP, w - TOAST_GAP),
+        };
+        let mut top = TOAST_TOP;
+        let (mut lo, hi) = span(top);
+        if hud.1 < top + th && hud.3 > top {
+            lo = lo.max(hud.2 + TOAST_GAP); // the readout is on these rows
+        }
+        let (lo, hi) = if hi - lo >= tw {
+            (lo, hi)
+        } else {
+            top = hud.3 + TOAST_GAP;
+            span(top)
+        };
+        // Centred, or as near the centre as the room allows; a notice wider
+        // than the room runs under the panel on the right.
+        let half = tw / 2.0;
+        let cx = (w / 2.0).clamp(lo + half, (hi - half).max(lo + half));
+        let style = self.toast.style();
+        style.set_property("--tss-toast-left", &format!("{cx:.1}px")).ok();
+        style.set_property("--tss-toast-top", &format!("{top:.1}px")).ok();
     }
 
     pub fn tick(&mut self, now: f64) {
