@@ -4,7 +4,7 @@
 use super::render::{Renderer, Scene};
 use super::ui::{focus_quietly, Ui};
 use crate::astro;
-use crate::camera::{look_rotation, smoothstep, Camera};
+use crate::camera::{look_rotation, smoothstep, Camera, Hit};
 use crate::catalog::{Kind, Motion, BODIES};
 use crate::format::{fmt_au, fmt_duration, fmt_num};
 use crate::sim::{Sim, FIRST_DAY, LAST_DAY};
@@ -345,6 +345,23 @@ impl App {
         self.check_journal();
         self.announce();
 
+        // The readout is written ten times a second. The controls, panel
+        // and notice the labels keep clear of are measured then too, and
+        // at once when the panel or notice has appeared, gone or changed
+        // this frame: measured only on the tick, labels sat under a newly
+        // opened panel for up to six frames before they moved.
+        let tick = now_ms - self.hud_ms > 100.0;
+        if tick {
+            self.hud_ms = now_ms;
+            self.update_hud();
+        }
+        if tick || self.ui.take_change() {
+            self.ui.measure_labels();
+            self.ui.place_toast();
+            self.obstacles = self.ui.obstacles();
+            self.frame_goal = self.framing_goal();
+        }
+
         self.renderer.draw(&Scene {
             cam: &self.cam,
             sim: &self.sim,
@@ -356,12 +373,6 @@ impl App {
             seconds: now_ms / 1000.0,
         });
         self.place_labels();
-        if now_ms - self.hud_ms > 100.0 {
-            self.hud_ms = now_ms;
-            self.update_hud();
-            self.obstacles = self.ui.obstacles();
-            self.frame_goal = self.framing_goal();
-        }
         self.ui.tick(now_ms);
     }
 
@@ -602,24 +613,26 @@ impl App {
         self.sun_dir = None;
     }
 
-    /// The body under a screen point: the nearest one whose disc (or, for
-    /// tiny ones, a 14 px target, 22 px for a finger) contains the point.
+    /// The body under a screen point (`camera::pick`): the one whose disc,
+    /// or for tiny ones a 14 px target (22 px for a finger), the point lies
+    /// most centrally in, unless a nearer disc hides it there.
     fn pick(&self, x: f64, y: f64, touch: bool) -> Option<usize> {
         let least = if touch { 22.0 } else { 14.0 };
-        let mut best: Option<(usize, f64)> = None;
-        for (i, b) in BODIES.iter().enumerate() {
-            let st = &self.sim.states[i];
-            if !st.exists || b.is_region() {
-                continue;
-            }
-            let Some((sx, sy, depth)) = self.cam.project(st.pos - self.cam.pos, self.width, self.height) else { continue };
-            let r = (st.radius * self.cam.pixels_per_unit(depth, self.height)).max(least);
-            let d = ((sx - x).powi(2) + (sy - y).powi(2)).sqrt();
-            if d < r && best.is_none_or(|(_, bd)| d / r < bd) {
-                best = Some((i, d / r));
-            }
-        }
-        best.map(|(i, _)| i)
+        let hits: Vec<Hit> = BODIES
+            .iter()
+            .enumerate()
+            .filter(|(i, b)| self.sim.states[*i].exists && !b.is_region())
+            .filter_map(|(i, b)| {
+                let st = &self.sim.states[i];
+                let (sx, sy, depth) = self.cam.project(st.pos - self.cam.pos, self.width, self.height)?;
+                let disc = st.radius * self.cam.pixels_per_unit(depth, self.height);
+                // A world drawn as an outline hides nothing behind it.
+                let solid = if b.look.shade == crate::catalog::Shade::Ghost { 0.0 } else { disc };
+                let offset = ((sx - x).powi(2) + (sy - y).powi(2)).sqrt();
+                Some(Hit { index: i, offset, disc: solid, target: disc.max(least), depth })
+            })
+            .collect();
+        crate::camera::pick(&hits)
     }
 
     // --- moving -----------------------------------------------------------------
@@ -1036,8 +1049,7 @@ impl App {
                         _ => {}
                     }
                 }
-                let lw = b.name.chars().count() as f64 * 7.2 + 16.0;
-                let lh = 22.0;
+                let (lw, lh) = self.ui.label_size(i);
                 let candidates = [
                     (x, y + r + 6.0),
                     (x, y - r - 6.0 - lh),
@@ -1047,7 +1059,9 @@ impl App {
                 if visible {
                     for (lx, ly) in candidates {
                         let rect = (lx - lw / 2.0, ly, lx + lw / 2.0, ly + lh);
-                        let fits = rect.0 > -lw * 0.4 && rect.2 < w + lw * 0.4 && rect.1 > 0.0 && rect.3 < h;
+                        // Whole on screen: the layer clips a label that
+                        // crosses an edge to its last letters.
+                        let fits = rect.0 >= 0.0 && rect.2 <= w && rect.1 >= 0.0 && rect.3 <= h;
                         let hits = |list: &[(f64, f64, f64, f64)]| {
                             list.iter().any(|p| rect.0 < p.2 && rect.2 > p.0 && rect.1 < p.3 && rect.3 > p.1)
                         };

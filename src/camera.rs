@@ -78,6 +78,35 @@ pub fn smoothstep(t: f64) -> f64 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// A body as it lies under a point on the screen, for `pick`: how far the
+/// point is from the body's centre on screen, the radius of its disc there
+/// (0 for one drawn as an outline, which hides nothing), the radius of the
+/// target that counts as hitting it (its disc, or more for a body too small
+/// to click on), all in pixels, and its depth.
+#[derive(Clone, Copy, Debug)]
+pub struct Hit {
+    pub index: usize,
+    pub offset: f64,
+    pub disc: f64,
+    pub target: f64,
+    pub depth: f64,
+}
+
+/// The body meant by a click at a point: of those whose targets hold the
+/// point, the one it lies most centrally in, as a share of the target, so
+/// that a small moon can be picked off the face of its planet. Nothing
+/// behind the nearest disc the point lies on is picked, though: it is
+/// hidden there (a moon behind its planet, Mercury behind the Sun), with no
+/// marker or label to say so, and a click on the disc should select what
+/// is drawn.
+pub fn pick(hits: &[Hit]) -> Option<usize> {
+    let covering = hits.iter().filter(|h| h.offset < h.disc).map(|h| h.depth).fold(f64::INFINITY, f64::min);
+    hits.iter()
+        .filter(|h| h.offset < h.target && h.depth <= covering)
+        .min_by(|a, b| (a.offset / a.target).total_cmp(&(b.offset / b.target)))
+        .map(|h| h.index)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -122,5 +151,30 @@ mod tests {
         assert!((((bx - ax).powi(2) + (by - ay).powi(2)).sqrt() - cam.pixels_per_unit(d, h)).abs() < 1e-6);
         // Behind the camera there is no pixel.
         assert!(cam.project(cam.rot * DVec3::new(0.0, 0.0, 2.0), w, h).is_none());
+    }
+
+    #[test]
+    fn a_click_picks_what_is_drawn_under_it() {
+        let hit = |index, offset, disc, target, depth| Hit { index, offset, disc, target, depth };
+        // Mercury, a 5 px disc with the 14 px target of a body too small to
+        // click on, lies behind the Sun's 44 px disc: the Sun is picked,
+        // where the share of the target the point lies at (3/14 against
+        // 20/44) would have picked hidden Mercury.
+        let sun = hit(0, 20.0, 44.0, 44.0, 100.0);
+        assert_eq!(pick(&[sun, hit(2, 3.0, 5.0, 14.0, 140.0)]), Some(0));
+        // In front of the Sun the same point picks Mercury.
+        assert_eq!(pick(&[sun, hit(2, 3.0, 5.0, 14.0, 60.0)]), Some(2));
+        // A moon half behind its planet: a point on the half that shows
+        // picks the moon, one on the half the planet covers picks the planet.
+        let earth = |offset| hit(3, offset, 30.0, 30.0, 50.0);
+        let moon = |offset| hit(5, offset, 15.0, 15.0, 58.0);
+        assert_eq!(pick(&[earth(46.0), moon(6.0)]), Some(5));
+        assert_eq!(pick(&[earth(28.0), moon(12.0)]), Some(3));
+        // Beside the planet's disc, inside the moon's target only, the moon.
+        assert_eq!(pick(&[earth(38.0), moon(12.0)]), Some(5));
+        // A hypothetical world drawn as an outline hides nothing behind it.
+        assert_eq!(pick(&[hit(45, 4.0, 0.0, 20.0, 10.0), hit(44, 2.0, 3.0, 14.0, 30.0)]), Some(44));
+        // Nothing under the point.
+        assert_eq!(pick(&[hit(0, 50.0, 44.0, 44.0, 100.0), hit(2, 15.0, 5.0, 14.0, 140.0)]), None);
     }
 }

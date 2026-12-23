@@ -428,8 +428,10 @@
 
 .tss .tss-toast {
   position: absolute;
-  left: 50%;
-  top: 12px;
+  /* The game sets both (Ui::place_toast): the top centre unless that would
+     cover the readout or an open panel, then beside or below the readout. */
+  left: var(--tss-toast-left, 50%);
+  top: var(--tss-toast-top, 12px);
   translate: -50% -8px;
   /* Sized to its text, like the control bar: placed with left: 50%, it
      would otherwise be held to half the game's width, three lines on a phone. */
@@ -619,11 +621,6 @@
 }
 
 @container tss (max-width: 900px) {
-  .tss .tss-toast {
-    top: auto;
-    bottom: 96px;
-  }
-
   .tss .tss-bar {
     gap: 4px 6px;
   }
