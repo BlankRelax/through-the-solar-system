@@ -455,6 +455,22 @@ pub fn index_of(id: &str) -> Option<usize> {
     BODIES.iter().position(|b| b.id == id)
 }
 
+/// Every texture map the catalogue asks for, plus the Milky Way: the files
+/// `web/textures/<name>.webp`, which the single-file build inlines and
+/// `TEXTURES.md` credits.
+pub fn texture_names() -> Vec<&'static str> {
+    let mut names = vec!["stars_milky_way"];
+    for b in BODIES {
+        let l = &b.look;
+        for n in [l.tex, l.night, l.clouds, l.rings.and_then(|r| r.tex)].into_iter().flatten() {
+            if !names.contains(&n) {
+                names.push(n);
+            }
+        }
+    }
+    names
+}
+
 // Sources, named once so they read the same everywhere.
 const NASA: &str = "NASA Science";
 const NASA_FACTS: &str = "NASA Planetary Fact Sheet (NSSDCA)";
@@ -2319,6 +2335,27 @@ mod tests {
                 let parent = &BODIES[index_of(b.parent.unwrap()).unwrap()];
                 assert!(matches!(parent.kind, Kind::Planet | Kind::DwarfPlanet));
             }
+        }
+    }
+
+    #[test]
+    fn every_map_the_catalogue_names_is_shipped_and_credited() {
+        // A map is fetched by its name, and one that is not there is quietly
+        // replaced by the procedural surface; the single-file build inlines
+        // every map in the folder, so one that nothing names only adds to
+        // the download; and each is credited in TEXTURES.md, which the
+        // build ships alongside them.
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let credits = std::fs::read_to_string(root.join("TEXTURES.md")).unwrap();
+        let names = texture_names();
+        for name in &names {
+            assert!(root.join(format!("web/textures/{name}.webp")).is_file(), "{name}.webp is not in web/textures");
+            assert!(credits.contains(&format!("`{name}.webp`")), "{name}.webp is not credited in TEXTURES.md");
+        }
+        for entry in std::fs::read_dir(root.join("web/textures")).unwrap() {
+            let file = entry.unwrap().file_name().to_string_lossy().into_owned();
+            let name = file.strip_suffix(".webp").unwrap_or_else(|| panic!("{file} in web/textures is not a WebP map"));
+            assert!(names.contains(&name), "{file} is shipped but nothing in the catalogue uses it");
         }
     }
 }
