@@ -56,6 +56,33 @@ impl Camera {
     pub fn pixels_per_unit(&self, depth: f64, height: f64) -> f64 {
         height / (2.0 * (self.fov / 2.0).tan() * depth)
     }
+
+    /// The line of sight through a point on the screen (CSS pixels): a unit
+    /// vector in the world frame, the inverse of `project`.
+    pub fn ray(&self, x: f64, y: f64, width: f64, height: f64) -> DVec3 {
+        let f = 1.0 / (self.fov / 2.0).tan();
+        let nx = 2.0 * x / width - 1.0 - self.shift.x;
+        let ny = 1.0 - 2.0 * y / height - self.shift.y;
+        (self.rot * DVec3::new(nx * (width / height) / f, ny / f, -1.0)).normalize()
+    }
+}
+
+/// Where a line of sight (`Camera::ray`) crosses a ring: a flat annulus
+/// about `center` (relative to the camera) with the given normal, between
+/// the `inner` and `outer` radii. The crossing relative to the camera, if
+/// there is one in front of it; none for a ring seen exactly edge-on,
+/// which has no face to land on.
+pub fn ring_hit(ray: DVec3, center: DVec3, normal: DVec3, inner: f64, outer: f64) -> Option<DVec3> {
+    let along = ray.dot(normal);
+    if along.abs() < 1e-9 {
+        return None;
+    }
+    let t = center.dot(normal) / along;
+    if t <= 0.0 {
+        return None;
+    }
+    let p = ray * t;
+    (inner..=outer).contains(&(p - center).length()).then_some(p)
 }
 
 /// A rotation that looks along `forward` with `up` roughly up.
@@ -82,7 +109,8 @@ pub fn smoothstep(t: f64) -> f64 {
 /// point is from the body's centre on screen, the radius of its disc there
 /// (0 for one drawn as an outline, which hides nothing), the radius of the
 /// target that counts as hitting it (its disc, or more for a body too small
-/// to click on), all in pixels, and its depth.
+/// to click on), all in pixels, its depth, and whether the point lies on
+/// its rings (`ring_hit`).
 #[derive(Clone, Copy, Debug)]
 pub struct Hit {
     pub index: usize,
@@ -90,6 +118,19 @@ pub struct Hit {
     pub disc: f64,
     pub target: f64,
     pub depth: f64,
+    pub ring: bool,
+}
+
+impl Hit {
+    /// How far out in the target the point lies, 0 at the centre and 1 at
+    /// its edge; a point on the rings alone is as far out as one can be.
+    fn share(&self) -> f64 {
+        if self.offset < self.target {
+            self.offset / self.target
+        } else {
+            1.0
+        }
+    }
 }
 
 /// The body meant by a click at a point: of those whose targets hold the
@@ -98,12 +139,14 @@ pub struct Hit {
 /// behind the nearest disc the point lies on is picked, though: it is
 /// hidden there (a moon behind its planet, Mercury behind the Sun), with no
 /// marker or label to say so, and a click on the disc should select what
-/// is drawn.
+/// is drawn. A point on a planet's rings picks the planet, unless it lies
+/// in some body's target too: the rings are its widest part on screen, and
+/// a moon crossing them is still the smaller mark.
 pub fn pick(hits: &[Hit]) -> Option<usize> {
     let covering = hits.iter().filter(|h| h.offset < h.disc).map(|h| h.depth).fold(f64::INFINITY, f64::min);
     hits.iter()
-        .filter(|h| h.offset < h.target && h.depth <= covering)
-        .min_by(|a, b| (a.offset / a.target).total_cmp(&(b.offset / b.target)))
+        .filter(|h| (h.offset < h.target || h.ring) && h.depth <= covering)
+        .min_by(|a, b| a.share().total_cmp(&b.share()))
         .map(|h| h.index)
 }
 
@@ -155,7 +198,7 @@ mod tests {
 
     #[test]
     fn a_click_picks_what_is_drawn_under_it() {
-        let hit = |index, offset, disc, target, depth| Hit { index, offset, disc, target, depth };
+        let hit = |index, offset, disc, target, depth| Hit { index, offset, disc, target, depth, ring: false };
         // Mercury, a 5 px disc with the 14 px target of a body too small to
         // click on, lies behind the Sun's 44 px disc: the Sun is picked,
         // where the share of the target the point lies at (3/14 against
@@ -176,5 +219,70 @@ mod tests {
         assert_eq!(pick(&[hit(45, 4.0, 0.0, 20.0, 10.0), hit(44, 2.0, 3.0, 14.0, 30.0)]), Some(44));
         // Nothing under the point.
         assert_eq!(pick(&[hit(0, 50.0, 44.0, 44.0, 100.0), hit(2, 15.0, 5.0, 14.0, 140.0)]), None);
+    }
+
+    #[test]
+    fn the_ray_through_a_pixel_is_the_inverse_of_project() {
+        let rot = look_rotation(DVec3::new(0.3, -0.2, -1.0), DVec3::Y);
+        let cam = Camera { pos: DVec3::ZERO, rot, fov: 55f64.to_radians(), shift: DVec2::new(-0.35, 0.2) };
+        let (w, h) = (1280.0, 720.0);
+        for p in [DVec3::new(1.0, 0.5, -4.0), DVec3::new(-3.0, 2.0, -10.0), DVec3::new(0.2, -0.7, -1.5), DVec3::new(5.0, 5.0, -3.0)] {
+            let (x, y, _) = cam.project(p, w, h).unwrap();
+            let ray = cam.ray(x, y, w, h);
+            assert!((ray.length() - 1.0).abs() < 1e-12);
+            assert!((ray - p.normalize()).length() < 1e-9, "{p}: the ray through ({x}, {y}) is {ray}");
+        }
+        // The middle of the screen looks along the camera's forward, once
+        // the lens shift is undone.
+        let level = Camera { shift: DVec2::ZERO, ..cam };
+        assert!((level.ray(w / 2.0, h / 2.0, w, h) - level.forward()).length() < 1e-9);
+    }
+
+    #[test]
+    fn a_click_on_the_rings_picks_the_planet() {
+        // Saturn as the arrival view has it: 17 units off, its rings seen
+        // from above the ring plane, which is tilted toward the camera.
+        let cam = Camera { pos: DVec3::ZERO, rot: DQuat::IDENTITY, fov: 55f64.to_radians(), shift: DVec2::ZERO };
+        let (w, h) = (1280.0, 800.0);
+        let center = DVec3::new(0.0, 0.0, -17.0);
+        let normal = DVec3::new(0.0, 0.8, 0.6).normalize();
+        let (inner, outer) = (1.166 * 3.1, 2.327 * 3.1);
+        let hit_at = |p: DVec3| {
+            let (x, y, _) = cam.project(p, w, h).unwrap();
+            ring_hit(cam.ray(x, y, w, h), center, normal, inner, outer)
+        };
+        // A point on the rings projects to a pixel whose ray lands back on it.
+        let across = normal.cross(DVec3::X).normalize();
+        for r in [inner + 0.01, 0.5 * (inner + outer), outer - 0.01] {
+            for dir in [DVec3::X, -DVec3::X, across, -across] {
+                let on = center + dir * r;
+                let found = hit_at(on).unwrap_or_else(|| panic!("the ring at {on} is missed"));
+                assert!((found - on).length() < 1e-6, "{on}: found {found}");
+            }
+        }
+        // Just inside the inner edge, and just outside the outer, miss.
+        assert!(hit_at(center + DVec3::X * (inner - 0.01)).is_none());
+        assert!(hit_at(center + DVec3::X * (outer + 0.01)).is_none());
+        // Above the plane, where the ring is not, the ray crosses the plane
+        // elsewhere: a point over the middle of the planet is no ring hit.
+        assert!(hit_at(center + normal * 2.0).is_none());
+        // A ring plane behind the camera, or seen exactly edge-on, is never hit.
+        assert!(ring_hit(DVec3::NEG_Z, DVec3::new(0.0, 0.0, 17.0), normal, inner, outer).is_none());
+        assert!(ring_hit(DVec3::NEG_Z, center, DVec3::Y, inner, outer).is_none());
+
+        // In `pick`, a point on the rings outside the disc (offset 200 px,
+        // disc 130 px) selects the planet, where before nothing was picked.
+        let hit = |index, offset, disc, target, depth, ring| Hit { index, offset, disc, target, depth, ring };
+        let saturn = |ring| hit(19, 200.0, 130.0, 130.0, 17.0, ring);
+        assert_eq!(pick(&[saturn(false)]), None);
+        assert_eq!(pick(&[saturn(true)]), Some(19));
+        // A moon whose 14 px target holds the point, in front of or behind
+        // the ring plane, is the smaller mark and wins; one whose disc covers
+        // the point from in front leaves the planet out altogether.
+        assert_eq!(pick(&[saturn(true), hit(20, 9.0, 6.0, 14.0, 16.0, false)]), Some(20));
+        assert_eq!(pick(&[saturn(true), hit(20, 9.0, 6.0, 14.0, 18.0, false)]), Some(20));
+        assert_eq!(pick(&[saturn(true), hit(20, 3.0, 6.0, 14.0, 16.0, false)]), Some(20));
+        // The rings behind a nearer planet's disc are hidden by it.
+        assert_eq!(pick(&[saturn(true), hit(4, 10.0, 40.0, 40.0, 9.0, false)]), Some(4));
     }
 }

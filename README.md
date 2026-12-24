@@ -132,7 +132,7 @@ src/
   sim.rs        where everything is, and which way it faces, at a moment
   belts.rs      the asteroid belt, Trojans, Kuiper belt, scattered disc and Oort cloud particles
   mesh.rs       spheres, ring strips, the background stars, the heliosphere shells
-  camera.rs     the point of view
+  camera.rs     the point of view, and what a click lands on
   format.rs     numbers and light-travel times for the readouts
   web/          the browser side (WebAssembly only)
     mod.rs        start(): canvas, WebGL2 context, events, the frame loop

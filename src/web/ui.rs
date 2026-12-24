@@ -122,6 +122,8 @@ pub struct Ui {
     /// the browser has laid the labels out; see `measure_labels`.
     label_size: Vec<(f64, f64)>,
     labels_measured: bool,
+    /// The canvas carries `is-over` while a click would pick something.
+    pointer_over: bool,
     hud: HtmlElement,
     bar: HtmlElement,
     date: HtmlElement,
@@ -238,6 +240,7 @@ impl Ui {
             label_shown: vec![None; BODIES.len()],
             label_size: BODIES.iter().map(estimated_label_size).collect(),
             labels_measured: false,
+            pointer_over: false,
             hud: find(&root, ".tss-hud"),
             bar: find(&root, ".tss-bar"),
             date: find(&root, ".tss-date"),
@@ -303,6 +306,15 @@ impl Ui {
     pub fn set_toggles(&self, orbits: bool, labels: bool) {
         self.orbits.set_attribute("aria-pressed", if orbits { "true" } else { "false" }).ok();
         self.labels_button.set_attribute("aria-pressed", if labels { "true" } else { "false" }).ok();
+    }
+
+    /// Whether a click where the pointer is would pick something: the
+    /// stylesheet shows a pointing hand for it, and the grab hand otherwise.
+    pub fn set_pointer_over(&mut self, on: bool) {
+        if on != self.pointer_over {
+            self.canvas.class_list().toggle_with_force("is-over", on).ok();
+            self.pointer_over = on;
+        }
     }
 
     // --- labels ---------------------------------------------------------------

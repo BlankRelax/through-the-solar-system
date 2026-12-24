@@ -172,20 +172,6 @@ fn points(gl: &GL, data: &[f32], layout: &[(u32, i32)]) -> Result<Mesh, String> 
     Ok(Mesh { vao: gl::vertex_array(gl, data, layout, None).ok_or(NO_GL)?, count: data.len() as i32 / stride })
 }
 
-/// Every texture the catalogue asks for, plus the Milky Way.
-pub fn texture_names() -> Vec<&'static str> {
-    let mut names = vec!["stars_milky_way"];
-    for b in BODIES {
-        let l = &b.look;
-        for n in [l.tex, l.night, l.clouds, l.rings.and_then(|r| r.tex)].into_iter().flatten() {
-            if !names.contains(&n) {
-                names.push(n);
-            }
-        }
-    }
-    names
-}
-
 impl Renderer {
     pub fn new(gl: GL) -> Result<Renderer, String> {
         let planet_vs = [NOISE, include_str!("shaders/planet.vert")];
@@ -306,7 +292,7 @@ impl Renderer {
     /// and been decoded. Decoding happens off the main thread, so no frame
     /// pays for unpacking a 2048 × 1024 map.
     pub fn load_textures(&self, url_for: impl Fn(&str) -> String) {
-        for name in texture_names() {
+        for name in crate::catalog::texture_names() {
             let Ok(img) = HtmlImageElement::new() else { continue };
             let pending = self.pending.clone();
             let loaded = img.clone();
