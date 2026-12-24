@@ -209,6 +209,10 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
         let touch = e.pointer_type() == "touch";
         q.borrow_mut().push_back(Input::Up { id: e.pointer_id(), x: e.offset_x() as f64, y: e.offset_y() as f64, touch });
     });
+    // A pointer that leaves the scene, for a label, the panel or the page
+    // around the game, has nothing under it to pick.
+    let q = queue.clone();
+    listen(&mut listeners, &canvas, "pointerleave", true, move |_: PointerEvent| q.borrow_mut().push_back(Input::Leave));
     // A pointer the browser takes over, or whose capture is lost, is let go
     // without picking anything: otherwise it would stay "held", and the
     // camera would follow bare mouse movement until the next click.

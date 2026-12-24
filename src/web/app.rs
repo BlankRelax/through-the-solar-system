@@ -137,6 +137,9 @@ pub enum Input {
     Cancel {
         id: i32,
     },
+    /// The pointer has left the scene, for a label, the panel or the page
+    /// around the game.
+    Leave,
     Wheel {
         dy: f64,
     },
@@ -196,6 +199,9 @@ pub struct App {
     press: Option<(f64, f64, f64)>,
     dragged: f64,
     pinch: Option<f64>,
+    /// Where a pointer that is not held was last seen over the scene, for
+    /// the cursor to say whether a click there would pick something.
+    hover: Option<(f64, f64)>,
     selected: Option<usize>,
     throttle: f64,
     show_orbits: bool,
@@ -265,6 +271,7 @@ impl App {
             press: None,
             dragged: 0.0,
             pinch: None,
+            hover: None,
             selected: None,
             throttle: 1.0,
             show_orbits: true,
@@ -373,6 +380,11 @@ impl App {
             seconds: now_ms / 1000.0,
         });
         self.place_labels();
+        // The cursor over the scene says whether a click there would pick
+        // something: a pointing hand over a body or a planet's rings, the
+        // grab hand of the drag elsewhere.
+        let over = self.hover.is_some_and(|(x, y)| self.pick(x, y, false).is_some());
+        self.ui.set_pointer_over(over);
         self.ui.tick(now_ms);
     }
 
@@ -393,7 +405,10 @@ impl App {
                 }
             }
             Input::Move { id, x, y } => {
-                let Some(k) = self.pointers.iter().position(|p| p.0 == id) else { return };
+                let Some(k) = self.pointers.iter().position(|p| p.0 == id) else {
+                    self.hover = Some((x, y));
+                    return;
+                };
                 let (_, px, py) = self.pointers[k];
                 self.pointers[k] = (id, x, y);
                 if self.pointers.len() == 1 {
@@ -410,6 +425,8 @@ impl App {
                 if self.pointers.len() < 2 {
                     self.pinch = None;
                 }
+                // A mouse let go stays where it is; a finger lifted is gone.
+                self.hover = if touch { None } else { Some((x, y)) };
                 if let Some((_, _, t)) = self.press.take() {
                     if self.dragged < 6.0 && self.now_ms - t < 500.0 {
                         if let Some(i) = self.pick(x, y, touch) {
@@ -427,6 +444,7 @@ impl App {
                     self.press = None;
                 }
             }
+            Input::Leave => self.hover = None,
             Input::Wheel { dy } => self.zoom(dy),
             Input::DoubleClick { x, y } => {
                 if let Some(i) = self.pick(x, y, false) {
@@ -452,6 +470,7 @@ impl App {
                 self.pointers.clear();
                 self.press = None;
                 self.pinch = None;
+                self.hover = None;
             }
             Input::Fullscreen(on) => self.ui.set_fullscreen(on),
         }

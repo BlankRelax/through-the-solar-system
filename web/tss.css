@@ -52,6 +52,11 @@
   cursor: grab;
 }
 
+/* over a body, or a planet's rings, a click would select it */
+.tss .tss-canvas.is-over {
+  cursor: pointer;
+}
+
 .tss .tss-canvas:active {
   cursor: grabbing;
 }
