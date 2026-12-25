@@ -227,7 +227,12 @@ impl Sim {
         };
 
         let frame = match b.spin {
-            Spin::Iau { ra, dec, w0, rate } => astro::iau_frame(ra, dec, w0, rate, days),
+            Spin::Iau { ra, dec, ra_rate, dec_rate, w0, rate } => {
+                // The pole as the model moves it from J2000: for Earth, the
+                // precession of the equinoxes.
+                let t = days / astro::DAYS_PER_CENTURY;
+                astro::iau_frame(ra + ra_rate * t, dec + dec_rate * t, w0, rate, days)
+            }
             Spin::Simple { hours } => astro::simple_frame(hours, days),
             Spin::Locked => {
                 let (toward_parent, parent_pole) = parent.map_or((DVec3::X, DVec3::Y), |(_, ps, _)| (ps.pos - pos, ps.frame.y));
@@ -721,15 +726,16 @@ mod tests {
         // left the planet, so the game is read that many minutes earlier,
         // and its table keeps civil time, so the game is read in Terrestrial
         // Time, 69 s on today: read at the civil time itself, Jupiter and
-        // Saturn stood 0.7° short. The IAU expression for Earth is an
-        // approximation that leaves precession out, 1.6° by 1800; everything
-        // else agrees to a quarter of a degree.
+        // Saturn stood 0.7° short. With the poles drifting as the IAU
+        // models have them (Earth's precessing) the longitudes agree to
+        // 0.2°; turned about its J2000 pole, Earth stood 1.5° out in 1800
+        // and 0.3° in 2050, and Mars 0.2° in 1800.
         const DATES: [f64; 5] = [2_378_497.5, 2_415_020.5, 2_451_545.0, 2_461_396.5, 2_470_171.5];
         let horizons: [(&str, bool, f64, [[f64; 3]; 5]); 4] = [
             (
                 "earth",
                 true,
-                2.0,
+                0.3,
                 [
                     [183.115996, -23.111858, 8.17720244],
                     [182.907585, -23.201953, 8.17757596],
@@ -741,7 +747,7 @@ mod tests {
             (
                 "mars",
                 false,
-                0.35,
+                0.1,
                 [
                     [24.876663, 15.917047, 12.96127669],
                     [315.553434, -9.516315, 11.82143614],
@@ -753,7 +759,7 @@ mod tests {
             (
                 "jupiter",
                 false,
-                0.25,
+                0.2,
                 [
                     [268.684414, 2.595883, 42.68748904],
                     [228.049851, -3.522175, 44.78493346],
@@ -765,7 +771,7 @@ mod tests {
             (
                 "saturn",
                 false,
-                0.35,
+                0.3,
                 [
                     [186.060151, -22.346983, 75.72206255],
                     [150.544387, 31.653946, 83.72356433],
@@ -777,9 +783,10 @@ mod tests {
         ];
         for (id, east, tolerance, points) in horizons {
             let i = index_of(id).unwrap();
-            // Horizons' latitude is planetodetic; on the flattened giants the
-            // planetocentric one, which the direction of the Sun gives, lies
-            // a few degrees nearer the equator.
+            // Horizons' latitude is planetodetic; the planetocentric one,
+            // which the direction of the Sun gives, lies nearer the equator
+            // on a flattened body: a few degrees on the giants, 0.14° on
+            // Earth and up to 0.3° on Mars, which are drawn oblate too.
             let flattening = f64::from(BODIES[i].look.shape[1]);
             for (jd, [lon, lat, light_minutes]) in DATES.into_iter().zip(points) {
                 let st = Sim::new(astro::tt_from_utc(jd - 2_451_545.0 - light_minutes / 1_440.0)).states[i];
@@ -793,7 +800,7 @@ mod tests {
                 assert!(off.abs() < tolerance, "{id} on JD {jd}: the Sun stands {off:.2}° in longitude from where Horizons puts it");
                 let centric = (lat.to_radians().tan() * flattening * flattening).atan().to_degrees();
                 assert!(
-                    (game_lat - centric).abs() < 0.5,
+                    (game_lat - centric).abs() < 0.1,
                     "{id} on JD {jd}: the Sun stands at latitude {game_lat:.2}°, Horizons' {centric:.2}°"
                 );
             }
