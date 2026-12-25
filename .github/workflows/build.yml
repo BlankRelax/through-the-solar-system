@@ -43,6 +43,11 @@ jobs:
         env:
           CI: 'true'
           PAGE: file://${{ github.workspace }}/dist-single/through-the-solar-system.html
+      # And at a phone's size, where the panel is a bottom sheet and the controls wrap.
+      - run: node scripts/check.mjs earth saturn
+        env:
+          CI: 'true'
+          WINDOW: 390x844
       - uses: actions/upload-artifact@v4
         if: always()
         with:

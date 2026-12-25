@@ -10,8 +10,12 @@
 //
 //   node scripts/build.mjs && node scripts/check.mjs [ids...]
 //   PAGE=file:///.../dist-single/through-the-solar-system.html node scripts/check.mjs earth
+//   WINDOW=390x844 node scripts/check.mjs earth saturn
 //
 // With PAGE set (the single-file build) the screenshots go to .check/single-file/.
+// WINDOW sets the window's size in CSS pixels (1280x800 unless given): at a
+// phone's, where the panel becomes a bottom sheet and the control bar wraps,
+// the screenshots go to .check/<size>/.
 // Needs Node 22+ (for the global WebSocket) and Chrome or Edge; set CHROME to
 // its path if it is not found.
 
@@ -24,7 +28,9 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIST = join(ROOT, 'dist');
-const OUT = join(ROOT, '.check', process.env.PAGE ? 'single-file' : '');
+const WINDOW = process.env.WINDOW ?? '1280x800';
+if (!/^\d+x\d+$/.test(WINDOW)) throw new Error(`WINDOW must be <width>x<height>, not ${WINDOW}`);
+const OUT = join(ROOT, '.check', process.env.PAGE ? 'single-file' : WINDOW === '1280x800' ? '' : WINDOW);
 const PROFILE = join(tmpdir(), `tss-check-${process.pid}`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 mkdirSync(OUT, { recursive: true });
@@ -63,7 +69,7 @@ const chrome = spawn(
     '--enable-unsafe-swiftshader',
     '--use-angle=swiftshader',
     ...(process.env.CI ? ['--no-sandbox'] : []),
-    '--window-size=1280,800',
+    `--window-size=${WINDOW.replace('x', ',')}`,
     '--hide-scrollbars',
     '--no-first-run',
     `--user-data-dir=${PROFILE}`,
