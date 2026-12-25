@@ -231,10 +231,15 @@ pub enum Swing {
 
 #[derive(Clone, Copy, Debug)]
 pub enum Spin {
-    /// IAU pole (RA, Dec) and prime meridian W = w0 + rate · days.
+    /// IAU pole (RA, Dec) at J2000 and its drift in degrees per Julian
+    /// century, and prime meridian W = w0 + rate · days. Earth's pole
+    /// precesses 1.4° a century about the ecliptic's, 0.56° on the sky;
+    /// the giants' hardly move.
     Iau {
         ra: f64,
         dec: f64,
+        ra_rate: f64,
+        dec_rate: f64,
         w0: f64,
         rate: f64,
     },
@@ -499,7 +504,7 @@ pub static BODIES: &[Body] = &[
         tagline: "An ordinary yellow dwarf star that holds 99.86% of the Solar System's mass.",
         radius_km: 695_700.0,
         motion: Motion::Sun,
-        spin: Spin::Iau { ra: 286.13, dec: 63.87, w0: 84.176, rate: 14.184_4 },
+        spin: Spin::Iau { ra: 286.13, dec: 63.87, ra_rate: 0.0, dec_rate: 0.0, w0: 84.176, rate: 14.184_4 },
         look: Look { shade: Shade::Sun, tex: Some("sun"), color: [1.0, 0.85, 0.55], dot: [1.0, 0.95, 0.8], ..Look::ROCK },
         stats: &[
             ("Type", "G2V main-sequence star"),
@@ -578,7 +583,7 @@ pub static BODIES: &[Body] = &[
             [0.387_099_27, 0.205_635_93, 7.004_979_02, 252.250_323_50, 77.457_796_28, 48.330_765_93],
             [0.000_000_37, 0.000_019_06, -0.005_947_49, 149_472.674_111_75, 0.160_476_89, -0.125_340_81],
         )),
-        spin: Spin::Iau { ra: 281.010_3, dec: 61.415_5, w0: 329.598_8, rate: 6.138_510_8 },
+        spin: Spin::Iau { ra: 281.010_3, dec: 61.415_5, ra_rate: -0.032_8, dec_rate: -0.004_9, w0: 329.598_8, rate: 6.138_510_8 },
         look: Look { tex: Some("mercury"), dot: [0.75, 0.72, 0.7], ..Look::ROCK },
         stats: &[
             ("Mean radius", "2,439.7 km (0.38 Earth)"),
@@ -619,7 +624,7 @@ pub static BODIES: &[Body] = &[
             [0.723_335_66, 0.006_776_72, 3.394_676_05, 181.979_099_50, 131.602_467_18, 76.679_842_55],
             [0.000_003_90, -0.000_041_07, -0.000_788_90, 58_517.815_387_29, 0.002_683_29, -0.277_694_18],
         )),
-        spin: Spin::Iau { ra: 272.76, dec: 67.16, w0: 160.20, rate: -1.481_368_8 },
+        spin: Spin::Iau { ra: 272.76, dec: 67.16, ra_rate: 0.0, dec_rate: 0.0, w0: 160.20, rate: -1.481_368_8 },
         look: Look {
             shade: Shade::Gas,
             tex: Some("venus_atmosphere"),
@@ -666,12 +671,14 @@ pub static BODIES: &[Body] = &[
             [1.000_002_61, 0.016_711_23, -0.000_015_31, 100.464_571_66, 102.937_681_93, 0.0],
             [0.000_005_62, -0.000_043_92, -0.012_946_68, 35_999.372_449_81, 0.323_273_64, 0.0],
         )),
-        spin: Spin::Iau { ra: 0.0, dec: 90.0, w0: 190.147, rate: 360.985_623_5 },
+        spin: Spin::Iau { ra: 0.0, dec: 90.0, ra_rate: -0.641, dec_rate: -0.557, w0: 190.147, rate: 360.985_623_5 },
         look: Look {
             shade: Shade::Earth,
             tex: Some("earth_daymap"),
             night: Some("earth_nightmap"),
             clouds: Some("earth_clouds"),
+            // Oblate: 6,356.8 km to the poles, 6,378.1 to the equator.
+            shape: [1.0, 0.996_65, 1.0],
             atmosphere: [0.35, 0.6, 1.0, 1.0],
             dot: [0.55, 0.75, 1.0],
             ..Look::ROCK
@@ -787,8 +794,15 @@ pub static BODIES: &[Body] = &[
             [1.523_710_34, 0.093_394_10, 1.849_691_42, -4.553_432_05, -23.943_629_59, 49.559_538_91],
             [0.000_018_47, 0.000_078_82, -0.008_131_31, 19_140.302_684_99, 0.444_410_88, -0.292_573_43],
         )),
-        spin: Spin::Iau { ra: 317.681_43, dec: 52.886_5, w0: 176.630, rate: 350.891_982_26 },
-        look: Look { tex: Some("mars"), atmosphere: [0.9, 0.55, 0.4, 0.35], dot: [1.0, 0.6, 0.45], ..Look::ROCK },
+        spin: Spin::Iau { ra: 317.681_43, dec: 52.886_5, ra_rate: -0.106_1, dec_rate: -0.060_9, w0: 176.630, rate: 350.891_982_26 },
+        look: Look {
+            tex: Some("mars"),
+            // Oblate: 3,376.2 km to the poles, 3,396.2 to the equator.
+            shape: [1.0, 0.994_1, 1.0],
+            atmosphere: [0.9, 0.55, 0.4, 0.35],
+            dot: [1.0, 0.6, 0.45],
+            ..Look::ROCK
+        },
         stats: &[
             ("Mean radius", "3,389.5 km (0.53 Earth)"),
             ("Mass", "0.107 Earth"),
@@ -964,7 +978,7 @@ pub static BODIES: &[Body] = &[
         tagline: "The largest object in the asteroid belt, with salty deposits that glitter on its dark surface.",
         radius_km: 469.7,
         motion: Motion::Orbit(OrbitSpec::Classical { a: 2.767_454, e: 0.078_121, i: 10.604_9, node: 81.674_1, peri: 70.140_0, m: 163.937_5, epoch: 2025.00068 }),
-        spin: Spin::Iau { ra: 291.418, dec: 66.764, w0: 170.65, rate: 952.153_2 },
+        spin: Spin::Iau { ra: 291.418, dec: 66.764, ra_rate: 0.0, dec_rate: 0.0, w0: 170.65, rate: 952.153_2 },
         look: Look {
             feature: feature::CERES,
             color: [0.42, 0.41, 0.4],
@@ -1001,7 +1015,7 @@ pub static BODIES: &[Body] = &[
         tagline: "A battered protoplanet whose fragments land on Earth as meteorites.",
         radius_km: 286.0,
         motion: Motion::Orbit(OrbitSpec::Classical { a: 2.361_709, e: 0.089_149, i: 7.131_9, node: 104.624_5, peri: 148.777_2, m: 300.816_5, epoch: 2025.00068 }),
-        spin: Spin::Iau { ra: 309.031, dec: 42.235, w0: 285.39, rate: 1_617.332_942_8 },
+        spin: Spin::Iau { ra: 309.031, dec: 42.235, ra_rate: 0.0, dec_rate: 0.0, w0: 285.39, rate: 1_617.332_942_8 },
         look: Look {
             color: [0.55, 0.52, 0.48],
             color2: [0.4, 0.38, 0.35],
@@ -1038,7 +1052,7 @@ pub static BODIES: &[Body] = &[
             [5.202_887_00, 0.048_386_24, 1.304_396_95, 34.396_440_51, 14.728_479_83, 100.473_909_09],
             [-0.000_116_07, -0.000_132_53, -0.001_837_14, 3_034.746_127_75, 0.212_526_68, 0.204_691_06],
         )),
-        spin: Spin::Iau { ra: 268.056_595, dec: 64.495_303, w0: 284.95, rate: 870.536 },
+        spin: Spin::Iau { ra: 268.056_595, dec: 64.495_303, ra_rate: -0.006_499, dec_rate: 0.002_413, w0: 284.95, rate: 870.536 },
         look: Look {
             shade: Shade::Gas,
             tex: Some("jupiter"),
@@ -1225,7 +1239,7 @@ pub static BODIES: &[Body] = &[
             [9.536_675_94, 0.053_861_79, 2.485_991_87, 49.954_244_23, 92.598_878_31, 113.662_424_48],
             [-0.001_250_60, -0.000_509_91, 0.001_936_09, 1_222.493_622_01, -0.418_972_16, -0.288_677_94],
         )),
-        spin: Spin::Iau { ra: 40.589, dec: 83.537, w0: 38.90, rate: 810.793_902_4 },
+        spin: Spin::Iau { ra: 40.589, dec: 83.537, ra_rate: -0.036, dec_rate: -0.004, w0: 38.90, rate: 810.793_902_4 },
         look: Look {
             shade: Shade::Gas,
             tex: Some("saturn"),
@@ -1240,7 +1254,7 @@ pub static BODIES: &[Body] = &[
             ("Mass", "95 Earths"),
             ("Distance from Sun", "9.5 AU (1.43 billion km)"),
             ("Year", "29.5 Earth years"),
-            ("Day", "10 h 33 min"),
+            ("Day", "10 h 39 min by its radio emissions, which set its longitudes; waves in its rings put the deep interior at 10 h 33 min"),
             ("Axial tilt", "26.7°"),
             ("Mean density", "0.69 g/cm³ (water is 1.0)"),
             ("Moons", "274 known (2025)"),
@@ -1425,7 +1439,7 @@ pub static BODIES: &[Body] = &[
             [19.189_164_64, 0.047_257_44, 0.772_637_83, 313.238_104_51, 170.954_276_30, 74.016_925_03],
             [-0.001_961_76, -0.000_043_97, -0.002_429_39, 428.482_027_85, 0.408_052_81, 0.042_405_89],
         )),
-        spin: Spin::Iau { ra: 257.311, dec: -15.175, w0: 203.81, rate: -501.160_092_8 },
+        spin: Spin::Iau { ra: 257.311, dec: -15.175, ra_rate: 0.0, dec_rate: 0.0, w0: 203.81, rate: -501.160_092_8 },
         look: Look {
             shade: Shade::Gas,
             tex: Some("uranus"),
@@ -1508,7 +1522,7 @@ pub static BODIES: &[Body] = &[
             [30.069_922_76, 0.008_590_48, 1.770_043_47, -55.120_029_69, 44.964_762_27, 131.784_225_74],
             [0.000_262_91, 0.000_051_05, 0.000_353_72, 218.459_453_25, -0.322_414_64, -0.005_086_64],
         )),
-        spin: Spin::Iau { ra: 299.36, dec: 43.46, w0: 249.978, rate: 541.139_775_7 },
+        spin: Spin::Iau { ra: 299.36, dec: 43.46, ra_rate: 0.0, dec_rate: 0.0, w0: 249.978, rate: 541.139_775_7 },
         look: Look {
             shade: Shade::Gas,
             tex: Some("neptune"),
@@ -1523,7 +1537,7 @@ pub static BODIES: &[Body] = &[
             ("Mass", "17.1 Earths"),
             ("Distance from Sun", "30.1 AU (4.5 billion km)"),
             ("Year", "164.8 Earth years"),
-            ("Day", "16 h 6 min"),
+            ("Day", "15 h 58 min, the IAU's figure from long-lived cloud features; Voyager 2's radio period was 16.11 hours"),
             ("Axial tilt", "28.3°"),
             ("Moons", "16 known"),
         ],
@@ -1592,7 +1606,7 @@ pub static BODIES: &[Body] = &[
             [39.482_116_75, 0.248_827_30, 17.140_012_06, 238.929_038_33, 224.068_916_29, 110.303_936_84],
             [-0.000_315_96, 0.000_051_70, 0.000_048_18, 145.207_805_15, -0.040_629_42, -0.011_834_82],
         )),
-        spin: Spin::Iau { ra: 132.993, dec: -6.163, w0: 302.695, rate: 56.362_522_5 },
+        spin: Spin::Iau { ra: 132.993, dec: -6.163, ra_rate: 0.0, dec_rate: 0.0, w0: 302.695, rate: 56.362_522_5 },
         look: Look {
             feature: feature::PLUTO,
             color: [0.78, 0.62, 0.48],
@@ -2268,6 +2282,7 @@ pub fn tour() -> impl Iterator<Item = usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::astro;
 
     /// Whether a hypothesis rests on "a 2024 study" (or reanalysis, simulation, model)
     /// of a particular year, which a reader should be able to look up.
@@ -2357,5 +2372,206 @@ mod tests {
             let name = file.strip_suffix(".webp").unwrap_or_else(|| panic!("{file} in web/textures is not a WebP map"));
             assert!(names.contains(&name), "{file} is shipped but nothing in the catalogue uses it");
         }
+    }
+
+    /// A quantity as a panel figure gives it: the first number in the text
+    /// that has a unit the model can answer in, in that unit's base (AU,
+    /// km, days, km/s or degrees); half the last digit written, which is
+    /// how closely the figure was meant ("0.39" to 0.005, "11,000" to
+    /// 500); and whether the text calls it approximate.
+    struct Figure {
+        value: f64,
+        unit: Unit,
+        half_digit: f64,
+        about: bool,
+    }
+
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Unit {
+        Au,
+        Km,
+        Days,
+        KmPerSecond,
+        Degrees,
+    }
+
+    impl Figure {
+        fn parse(text: &str) -> Option<Figure> {
+            let about = text.contains("about") || text.contains("roughly");
+            let words: Vec<&str> = text.split_whitespace().map(|w| w.trim_matches(|c| matches!(c, '(' | ')' | ',' | ';' | ':'))).collect();
+            // A number with its thousands separators, and half its last digit.
+            let number = |w: &str| -> Option<(f64, f64)> {
+                let digits = w.replace(',', "");
+                if digits.is_empty() || !digits.bytes().all(|c| c.is_ascii_digit() || c == b'.') {
+                    return None;
+                }
+                let half = match digits.split_once('.') {
+                    Some((_, frac)) => 0.5 * 10f64.powi(-(frac.len() as i32)),
+                    None => 0.5 * 10f64.powi((digits.len() - digits.trim_end_matches('0').len()) as i32),
+                };
+                Some((digits.parse().ok()?, half))
+            };
+            for (k, word) in words.iter().enumerate() {
+                if let Some((value, half)) = word.strip_suffix('°').and_then(number) {
+                    return Some(Figure { value, unit: Unit::Degrees, half_digit: half, about });
+                }
+                let Some((value, half)) = number(word) else { continue };
+                let next = |n: usize| words.get(k + n).copied().unwrap_or("");
+                // "22 or 45 hours": the first figure takes the unit of the second.
+                let or = if next(1) == "or" && number(next(2)).is_some() { 2 } else { 0 };
+                let (unit, scale) = match next(1 + or) {
+                    "AU" => (Unit::Au, 1.0),
+                    "km" => (Unit::Km, 1.0),
+                    "million" if next(2 + or) == "km" => (Unit::Km, 1e6),
+                    "km/s" => (Unit::KmPerSecond, 1.0),
+                    "days" => (Unit::Days, 1.0),
+                    "years" => (Unit::Days, astro::DAYS_PER_YEAR),
+                    "hours" => (Unit::Days, 1.0 / 24.0),
+                    "Earth" if next(2 + or) == "days" => (Unit::Days, 1.0),
+                    "Earth" if next(2 + or) == "years" => (Unit::Days, astro::DAYS_PER_YEAR),
+                    "h" => {
+                        // "23 h 56 min", or hours alone.
+                        let (minutes, half) = number(next(2)).filter(|_| next(3) == "min").unwrap_or((0.0, half * 60.0));
+                        return Some(Figure {
+                            value: (value * 60.0 + minutes) / 1_440.0,
+                            unit: Unit::Days,
+                            half_digit: half / 1_440.0,
+                            about,
+                        });
+                    }
+                    _ => continue,
+                };
+                return Some(Figure { value: value * scale, unit, half_digit: half * scale, about });
+            }
+            None
+        }
+    }
+
+    /// The decimal year of the first "<day> <Month> <year>" in a figure.
+    fn date_in(text: &str) -> Option<f64> {
+        const MONTHS: [&str; 12] =
+            ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        const FIRST_DAY: [f64; 12] = [0.0, 31.0, 59.0, 90.0, 120.0, 151.0, 181.0, 212.0, 243.0, 273.0, 304.0, 334.0];
+        let words: Vec<&str> = text.split_whitespace().map(|w| w.trim_matches(',')).collect();
+        words.windows(3).find_map(|w| {
+            let month = MONTHS.iter().position(|m| *m == w[1])?;
+            let (day, year): (f64, f64) = (w[0].parse().ok()?, w[2].parse().ok()?);
+            Some(year + (FIRST_DAY[month] + day - 1.0) / astro::DAYS_PER_YEAR)
+        })
+    }
+
+    #[test]
+    fn the_figures_in_the_panels_agree_with_the_model() {
+        // The figures in each panel were typed by hand, and the elements
+        // that move each object were fitted or looked up on their own, so a
+        // figure can part from the model it describes: Neptune's day was
+        // given as Voyager's 16 h 6 min while the IAU spin the game draws,
+        // from cloud features followed since, is 15 h 58 min. Every figure
+        // the model can answer — a distance from the Sun or from a parent,
+        // a year or an orbital period, a day, an axial tilt, a radius or a
+        // diameter, a perihelion or an aphelion, a speed, a launch date —
+        // is read back and compared with it, to half the last digit written
+        // plus half a percent, or two percent where the text says "about".
+        use crate::astro::{AU_KM, DAYS_PER_YEAR};
+        use crate::sim::{kepler_for, Sim};
+        use glam::DVec3;
+        // "now", for a figure that gives today's distance.
+        let now = Sim::new(astro::days_from_year(2027.0));
+        let mut checked = 0;
+        let mut wrong = Vec::new();
+        for (i, b) in BODIES.iter().enumerate() {
+            let [a, e, ..] = match b.motion {
+                Motion::Orbit(spec) | Motion::Craft { orbit: spec, .. } => kepler_for(&spec, 0.0).at_j2000,
+                _ => [f64::NAN; 6],
+            };
+            let period_days = match b.motion {
+                Motion::Orbit(_) | Motion::Craft { .. } if e < 1.0 => a.powf(1.5) * DAYS_PER_YEAR,
+                Motion::Moon { period_days, .. } => period_days,
+                Motion::Lunar => 27.321_661,
+                _ => f64::NAN,
+            };
+            let from_parent_km = match b.motion {
+                Motion::Moon { a_km, .. } => a_km,
+                Motion::Lunar => 384_400.0,
+                Motion::Lagrange { au, .. } => au * AU_KM,
+                _ => f64::NAN,
+            };
+            let spin_days = match b.spin {
+                Spin::Iau { rate, .. } => 360.0 / rate.abs(),
+                Spin::Simple { hours } => hours / 24.0,
+                _ => f64::NAN,
+            };
+            // The axial tilt is measured from the body's own orbit, which
+            // for Mars lies 1.85° from the ecliptic, and from the pole it
+            // turns anticlockwise about: for Uranus the south one, by the
+            // IAU's naming, which puts it over 90°.
+            let tilt = match (b.spin, b.motion) {
+                (Spin::Iau { ra, dec, rate, .. }, Motion::Orbit(spec)) => {
+                    let [_, _, i, _, _, node] = kepler_for(&spec, 0.0).at_j2000.map(f64::to_radians);
+                    let normal = DVec3::new(i.sin() * node.sin(), -i.sin() * node.cos(), i.cos());
+                    let north = astro::equatorial_to_ecliptic(astro::radec(ra, dec)).angle_between(normal).to_degrees();
+                    if rate < 0.0 {
+                        180.0 - north
+                    } else {
+                        north
+                    }
+                }
+                _ => f64::NAN,
+            };
+            let launched = match b.motion {
+                Motion::Probe { launched, .. } | Motion::Craft { launched, .. } | Motion::Lagrange { launched, .. } => Some(launched),
+                _ => None,
+            };
+            if launched.is_some() {
+                assert!(b.stats.iter().any(|(k, _)| *k == "Launched"), "{}'s panel has no launch date", b.id);
+            }
+            for &(key, text) in b.stats {
+                if key == "Launched" {
+                    let date = date_in(text).unwrap_or_else(|| panic!("{}: no date in {text:?}", b.id));
+                    let year = launched.unwrap_or_else(|| panic!("{} has a launch date but is never launched", b.id));
+                    assert!((date - year).abs() < 5.0 / DAYS_PER_YEAR, "{}: launched {text:?}, the model says {year}", b.id);
+                    checked += 1;
+                    continue;
+                }
+                let Some(f) = Figure::parse(text) else { continue };
+                let model = match (key, f.unit) {
+                    ("Year" | "Orbit", Unit::Days) => period_days,
+                    ("Orbit", Unit::Km) => from_parent_km,
+                    ("Distance from Sun", Unit::Au) if text.contains(" now") => now.states[i].au.length(),
+                    ("Distance from Sun", Unit::Au) => a,
+                    (k, Unit::Km) if k.starts_with("Distance from ") => from_parent_km,
+                    ("Day" | "Rotation", Unit::Days) => spin_days,
+                    // A solar day: the spin less the orbit's share of it.
+                    (k, Unit::Days) if k.starts_with("Solar day") => 1.0 / (1.0 / spin_days - 1.0 / period_days),
+                    ("Axial tilt", Unit::Degrees) => tilt,
+                    ("Mean radius" | "Equatorial radius" | "Radius", Unit::Km) => b.radius_km,
+                    ("Diameter", Unit::Km) => 2.0 * b.radius_km,
+                    ("Closest to the Sun" | "Closest to Sun", Unit::Au) => a * (1.0 - e),
+                    ("Closest to the Sun", Unit::Km) if text.contains("above the surface") => a * (1.0 - e) * AU_KM - 695_700.0,
+                    ("Farthest from Sun", Unit::Au) if !text.contains("over") => a * (1.0 + e),
+                    ("Speed", Unit::KmPerSecond) => match b.motion {
+                        Motion::Probe { au_per_year, .. } => au_per_year * AU_KM / (DAYS_PER_YEAR * 86_400.0),
+                        _ => f64::NAN,
+                    },
+                    // What is left of a hyperbola's speed far from the Sun:
+                    // sqrt(GM/|a|), with sqrt(GM) 29.785 km/s at 1 AU.
+                    ("Speed far from the Sun", Unit::KmPerSecond) if e > 1.0 => 29.784_7 / (-a).sqrt(),
+                    _ => continue,
+                };
+                assert!(!model.is_nan(), "{}: nothing in the model answers {key}: {text:?}", b.id);
+                // The game turns each planet about the mean pole of its IAU
+                // model; the real pole nods about it, Neptune's by half a
+                // degree as Triton's orbit precesses, so a tilt gets that much.
+                let nod = if f.unit == Unit::Degrees { 0.5 } else { 0.0 };
+                let slack = f.half_digit + nod + f.value * if f.about { 0.02 } else { 0.005 };
+                if (f.value - model).abs() > slack {
+                    wrong.push(format!("{}: the panel says {key}: {text:?}, the model {model:.4} ({:?})", b.id, f.unit));
+                }
+                checked += 1;
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+        // A floor, so that a parser that quietly read nothing would show.
+        assert!(checked >= 120, "only {checked} figures were checked");
     }
 }

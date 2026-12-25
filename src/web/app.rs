@@ -245,7 +245,7 @@ fn ease(s: f64) -> f64 {
 impl App {
     pub fn new(renderer: Renderer, ui: Ui, queue: Queue, now_ms: f64, reduced_motion: bool, storage: Option<Storage>) -> App {
         let days = astro::days_from_unix_ms(now_ms).clamp(FIRST_DAY, LAST_DAY);
-        let sim = Sim::new(days);
+        let sim = Sim::new(astro::tt_from_utc(days));
         let cam = Camera { pos: OVERVIEW, rot: look_rotation(-OVERVIEW, DVec3::Y), fov: 55f64.to_radians(), shift: DVec2::ZERO };
         let mut visited = vec![false; BODIES.len()];
         if let Some(saved) = storage.as_ref().and_then(|s| s.get_item(JOURNAL_KEY).ok().flatten()) {
@@ -347,7 +347,9 @@ impl App {
                 self.ui.toast(text, now_ms);
             }
         }
-        self.sim.update(self.days);
+        // The clock is civil time; the models count Terrestrial Time,
+        // some 69 s ahead of it today, which is 0.7° of Jupiter's spin.
+        self.sim.update(astro::tt_from_utc(self.days));
         self.move_camera(dt);
         self.check_journal();
         self.announce();

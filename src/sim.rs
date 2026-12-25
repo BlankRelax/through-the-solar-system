@@ -94,6 +94,9 @@ fn equator_axes(pole: DVec3) -> (DVec3, DVec3) {
 }
 
 impl Sim {
+    /// Everything as it is `days` after J2000 in Terrestrial Time, the
+    /// uniform time the ephemerides keep (`astro::tt_from_utc` for a moment
+    /// on the civil clock).
     pub fn new(days: f64) -> Sim {
         let parent = BODIES.iter().map(|b| b.parent.and_then(crate::catalog::index_of)).collect();
         let kepler = BODIES
@@ -224,7 +227,12 @@ impl Sim {
         };
 
         let frame = match b.spin {
-            Spin::Iau { ra, dec, w0, rate } => astro::iau_frame(ra, dec, w0, rate, days),
+            Spin::Iau { ra, dec, ra_rate, dec_rate, w0, rate } => {
+                // The pole as the model moves it from J2000: for Earth, the
+                // precession of the equinoxes.
+                let t = days / astro::DAYS_PER_CENTURY;
+                astro::iau_frame(ra + ra_rate * t, dec + dec_rate * t, w0, rate, days)
+            }
             Spin::Simple { hours } => astro::simple_frame(hours, days),
             Spin::Locked => {
                 let (toward_parent, parent_pole) = parent.map_or((DVec3::X, DVec3::Y), |(_, ps, _)| (ps.pos - pos, ps.frame.y));
@@ -503,7 +511,7 @@ mod tests {
     fn voyagers_cross_the_heliopause_where_they_did() {
         // The heliosphere's facts: Voyager 1 crossed at 121.6 AU on 25 August
         // 2012, Voyager 2 at about 119 AU on 5 November 2018.
-        let at = |ms| Sim::new(astro::days_from_unix_ms(ms));
+        let at = |ms| Sim::new(astro::tt_from_utc(astro::days_from_unix_ms(ms)));
         let (v1, v2, earth) = (index_of("voyager-1").unwrap(), index_of("voyager-2").unwrap(), index_of("earth").unwrap());
         let r1 = at(1_345_852_800_000.0).states[v1].au.length();
         let r2 = at(1_541_376_000_000.0).states[v2].au.length();
@@ -715,17 +723,19 @@ mod tests {
         // latitude in degrees, with the light time in minutes, on 2 January
         // 1800, 1 January 1900, 1.5 January 2000, 22 December 2026 and
         // 31 December 2050. Horizons gives the point for the moment the light
-        // left the planet, so the game is read that many minutes earlier.
-        // The game's clock is UTC where the IAU rotation models count TT,
-        // about 70 s on (0.7° of Jupiter's spin), and the IAU expression for
-        // Earth is an approximation that leaves precession out, 1.6° by
-        // 1800; everything else agrees to a quarter of a degree.
+        // left the planet, so the game is read that many minutes earlier,
+        // and its table keeps civil time, so the game is read in Terrestrial
+        // Time, 69 s on today: read at the civil time itself, Jupiter and
+        // Saturn stood 0.7° short. With the poles drifting as the IAU
+        // models have them (Earth's precessing) the longitudes agree to
+        // 0.2°; turned about its J2000 pole, Earth stood 1.5° out in 1800
+        // and 0.3° in 2050, and Mars 0.2° in 1800.
         const DATES: [f64; 5] = [2_378_497.5, 2_415_020.5, 2_451_545.0, 2_461_396.5, 2_470_171.5];
         let horizons: [(&str, bool, f64, [[f64; 3]; 5]); 4] = [
             (
                 "earth",
                 true,
-                2.0,
+                0.3,
                 [
                     [183.115996, -23.111858, 8.17720244],
                     [182.907585, -23.201953, 8.17757596],
@@ -737,7 +747,7 @@ mod tests {
             (
                 "mars",
                 false,
-                0.5,
+                0.1,
                 [
                     [24.876663, 15.917047, 12.96127669],
                     [315.553434, -9.516315, 11.82143614],
@@ -749,7 +759,7 @@ mod tests {
             (
                 "jupiter",
                 false,
-                1.0,
+                0.2,
                 [
                     [268.684414, 2.595883, 42.68748904],
                     [228.049851, -3.522175, 44.78493346],
@@ -761,7 +771,7 @@ mod tests {
             (
                 "saturn",
                 false,
-                1.0,
+                0.3,
                 [
                     [186.060151, -22.346983, 75.72206255],
                     [150.544387, 31.653946, 83.72356433],
@@ -773,12 +783,13 @@ mod tests {
         ];
         for (id, east, tolerance, points) in horizons {
             let i = index_of(id).unwrap();
-            // Horizons' latitude is planetodetic; on the flattened giants the
-            // planetocentric one, which the direction of the Sun gives, lies
-            // a few degrees nearer the equator.
+            // Horizons' latitude is planetodetic; the planetocentric one,
+            // which the direction of the Sun gives, lies nearer the equator
+            // on a flattened body: a few degrees on the giants, 0.14° on
+            // Earth and up to 0.3° on Mars, which are drawn oblate too.
             let flattening = f64::from(BODIES[i].look.shape[1]);
             for (jd, [lon, lat, light_minutes]) in DATES.into_iter().zip(points) {
-                let st = Sim::new(jd - 2_451_545.0 - light_minutes / 1_440.0).states[i];
+                let st = Sim::new(astro::tt_from_utc(jd - 2_451_545.0 - light_minutes / 1_440.0)).states[i];
                 let to_sun = -st.pos.normalize();
                 // Longitude runs east from the prime meridian (frame.x) toward
                 // -frame.z, as the sphere mesh is laid out.
@@ -789,7 +800,7 @@ mod tests {
                 assert!(off.abs() < tolerance, "{id} on JD {jd}: the Sun stands {off:.2}° in longitude from where Horizons puts it");
                 let centric = (lat.to_radians().tan() * flattening * flattening).atan().to_degrees();
                 assert!(
-                    (game_lat - centric).abs() < 0.5,
+                    (game_lat - centric).abs() < 0.1,
                     "{id} on JD {jd}: the Sun stands at latitude {game_lat:.2}°, Horizons' {centric:.2}°"
                 );
             }
@@ -849,7 +860,7 @@ mod tests {
         ];
         let lon = |v: DVec3| v.y.atan2(v.x).to_degrees();
         for (ms, phase) in events {
-            let sim = Sim::new(astro::days_from_unix_ms(ms));
+            let sim = Sim::new(astro::tt_from_utc(astro::days_from_unix_ms(ms)));
             let earth = sim.states[index_of("earth").unwrap()].au;
             let moon = sim.states[index_of("moon").unwrap()].au - earth;
             let off = (lon(moon) - lon(-earth) - phase + 540.0).rem_euclid(360.0) - 180.0;
@@ -887,7 +898,7 @@ mod tests {
         // Full moons of 2025: 13 January 22:27 UTC, with the Moon 5° from the
         // ecliptic and no eclipse; 14 March 06:59 UTC, greatest eclipse of a
         // total one (NASA). Jupiter's shadow falls on Io once an orbit.
-        let lit = |id, ms| Sim::new(astro::days_from_unix_ms(ms)).states[index_of(id).unwrap()].sunlight;
+        let lit = |id, ms| Sim::new(astro::tt_from_utc(astro::days_from_unix_ms(ms))).states[index_of(id).unwrap()].sunlight;
         assert!(lit("moon", 1_736_807_220_000.0) > 0.999, "{}", lit("moon", 1_736_807_220_000.0));
         assert!(lit("moon", 1_741_935_540_000.0) < 0.1, "{}", lit("moon", 1_741_935_540_000.0));
         let io: Vec<f64> = (0..200).map(|k| Sim::new(9_000.0 + k as f64 * 0.01).states[index_of("io").unwrap()].sunlight).collect();
@@ -910,9 +921,9 @@ mod tests {
             1_771_330_320_000.0, // 2026-02-17 12:12
             1_786_556_760_000.0, // 2026-08-12 17:46
         ]
-        .map(astro::days_from_unix_ms);
+        .map(|ms| astro::tt_from_utc(astro::days_from_unix_ms(ms)));
         let (earth, moon) = (index_of("earth").unwrap(), index_of("moon").unwrap());
-        let start = astro::days_from_unix_ms(1_704_067_200_000.0); // 2024 Jan 1
+        let start = astro::tt_from_utc(astro::days_from_unix_ms(1_704_067_200_000.0)); // 2024 Jan 1
         let mut sim = Sim::new(start);
         let mut seen = [false; 6];
         for hour in 0..3 * 8_766 {

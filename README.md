@@ -89,6 +89,8 @@ node scripts/build.mjs     # dist/ (a static site) and dist-single/ (one HTML fi
 node scripts/check.mjs     # optional: fly around in headless Chrome, screenshots in .check/
 ```
 
+`WINDOW=390x844 node scripts/check.mjs earth saturn` runs the browser check at a phone's size.
+
 Serve `dist/` with any static web server (for example `python -m http.server -d dist`); opening
 `dist/index.html` straight from disk does not work, because browsers will not load WebAssembly
 modules from `file://` addresses. `dist-single/through-the-solar-system.html` has everything inlined
@@ -150,8 +152,10 @@ among other things, where JPL Horizons puts the planets in 1800, 1900, 2000, 202
 face Earth, Mars, Jupiter and Saturn turn to the Sun on those dates, the times of new and full Moons
 at eclipses, that the Moon's shadow falls on Earth at the solar eclipses of 2024–2026 and at no
 other time, the dates of Halley's Comet's 1835, 1910 and 1986 perihelia, the current distances of
-Eris, Sedna, Makemake and Haumea, where JPL Horizons put the other moons in 1850, 2000 and 2026, and
-where it puts the asteroids and trans-Neptunian objects in 1800, 2000, 2026 and 2050.
+Eris, Sedna, Makemake and Haumea, where JPL Horizons put the other moons in 1850, 2000 and 2026,
+where it puts the asteroids and trans-Neptunian objects in 1800, 2000, 2026 and 2050, and that the
+figures in the panels (distances, years, days, tilts, radii, launch dates) agree with the model that
+moves each object.
 
 ### Adding or correcting an annotation
 
@@ -159,14 +163,21 @@ Each object is one `Body` in `src/catalog.rs`. Facts are `fact(text, source)`; h
 `idea(status, text)`, or `cited(status, text, source)` when they rest on a particular study, where
 the status is one of `Leading`, `Supported`, `Debated`, `Open`, `Disputed` or `Speculative`. The
 tests require every object to have figures, at least one fact with a source and at least one
-hypothesis, and a hypothesis that leans on "a 2024 study" to name it.
+hypothesis, and a hypothesis that leans on "a 2024 study" to name it. A figure the model can answer
+(a distance from the Sun or from a parent, a year or an orbital period, a day, an axial tilt, a
+radius or a diameter, a perihelion, a speed, a launch date) must agree with it to half the last digit
+written plus half a percent, or two percent where the text says "about".
 
 ## Accuracy
 
 Facts were written from NASA, ESA, JPL, IAU and peer-reviewed sources and phrased conservatively;
 hypotheses are labelled by how settled they are, and the field moves quickly. Positions of the
 planets stay within 0.2° of JPL Horizons over 1800–2050 (Saturn, which Jupiter swings about most,
-strays furthest; the other planets stay within 0.1°). Ceres, Vesta and the trans-Neptunian objects
+strays furthest; the other planets stay within 0.1°). The clock shows UTC; the orbits and
+rotations are computed in Terrestrial Time, the uniform time the ephemerides keep, which runs
+69 seconds ahead of it today (ΔT), and the planets' poles drift as the IAU models have them (Earth's
+precesses), so that Earth, Mars, Jupiter and Saturn turn the right face to the Sun to within a
+quarter of a degree over the whole range. Ceres, Vesta and the trans-Neptunian objects
 each run on one fixed ellipse, with mean elements fitted to JPL Horizons positions a year apart over
 1800–2050: the trans-Neptunian objects stay within 0.05° of Horizons throughout, and Ceres and
 Vesta, which Jupiter perturbs, within 0.8°. The other moons are drawn at squeezed distances from

@@ -12,7 +12,7 @@ pub const AU_KM: f64 = 149_597_870.7;
 pub const EARTH_RADIUS_KM: f64 = 6_371.0;
 pub const LIGHT_SECONDS_PER_AU: f64 = 499.004_784;
 pub const DAYS_PER_YEAR: f64 = 365.25;
-const DAYS_PER_CENTURY: f64 = 36_525.0;
+pub const DAYS_PER_CENTURY: f64 = 36_525.0;
 const UNIX_EPOCH_JD: f64 = 2_440_587.5;
 const J2000_JD: f64 = 2_451_545.0;
 /// Obliquity of the ecliptic at J2000 (IAU 2006).
@@ -43,6 +43,43 @@ pub fn days_from_year(year: f64) -> f64 {
 
 pub fn year_from_days(days: f64) -> f64 {
     2000.0 + days / DAYS_PER_YEAR
+}
+
+/// ΔT, in seconds: how far Terrestrial Time, the uniform time the
+/// planetary elements and the rotation models count, runs ahead of the
+/// civil clock, which follows Earth's uneven spin. 13.7 s in 1800, −2.8 s
+/// in 1900, 63.8 s in 2000 and 69 s since 2019. The polynomial fits of
+/// Espenak and Meeus to the measured values up to 2005, then the measured
+/// plateau, held into the future, where it is anyone's guess.
+pub fn delta_t_seconds(days: f64) -> f64 {
+    let y = year_from_days(days);
+    let poly = |t: f64, c: &[f64]| c.iter().rev().fold(0.0, |sum, &k| sum * t + k);
+    if y < 1860.0 {
+        poly(
+            y - 1800.0,
+            &[13.72, -0.332_447, 0.006_861_2, 0.004_111_6, -0.000_374_36, 0.000_012_127_2, -0.000_000_169_9, 0.000_000_000_875],
+        )
+    } else if y < 1900.0 {
+        poly(y - 1860.0, &[7.62, 0.5737, -0.251_754, 0.016_806_68, -0.000_447_362_4, 1.0 / 233_174.0])
+    } else if y < 1920.0 {
+        poly(y - 1900.0, &[-2.79, 1.494_119, -0.059_893_9, 0.006_196_6, -0.000_197])
+    } else if y < 1941.0 {
+        poly(y - 1920.0, &[21.20, 0.844_93, -0.076_100, 0.002_093_6])
+    } else if y < 1961.0 {
+        poly(y - 1950.0, &[29.07, 0.407, -1.0 / 233.0, 1.0 / 2_547.0])
+    } else if y < 1986.0 {
+        poly(y - 1975.0, &[45.45, 1.067, -1.0 / 260.0, -1.0 / 718.0])
+    } else if y < 2005.0 {
+        poly(y - 2000.0, &[63.86, 0.3345, -0.060_374, 0.001_727_5, 0.000_651_814, 0.000_023_735_99])
+    } else {
+        (64.69 + 0.32 * (y - 2005.0)).min(69.2)
+    }
+}
+
+/// Days since J2000 in Terrestrial Time for days since J2000 on the civil
+/// clock (UTC): what the models are evaluated at for a moment on the clock.
+pub fn tt_from_utc(days: f64) -> f64 {
+    days + delta_t_seconds(days) / 86_400.0
 }
 
 /// Calendar date and time (UTC, proleptic Gregorian) for days since J2000.
@@ -512,6 +549,33 @@ mod tests {
                 assert_eq!(f64::from(hh * 60 + mm), minute, "{year} {days}");
             }
         }
+    }
+
+    #[test]
+    fn terrestrial_time_runs_ahead_of_the_clock_by_delta_t() {
+        // Measured ΔT (IERS, Astronomical Almanac): the Earth ran fast around
+        // 1900, and has held steady since 2019.
+        for (year, measured) in [
+            (1800.0, 13.7),
+            (1850.0, 7.1),
+            (1900.0, -2.8),
+            (1950.0, 29.1),
+            (1975.0, 45.5),
+            (2000.0, 63.8),
+            (2010.0, 66.1),
+            (2020.0, 69.4),
+            (2025.0, 69.2),
+        ] {
+            let dt = delta_t_seconds(days_from_year(year));
+            assert!((dt - measured).abs() < 0.6, "{year}: {dt} s against {measured}");
+        }
+        // The fits join to within a second, and TT is the clock plus ΔT.
+        for year in [1860.0, 1900.0, 1920.0, 1941.0, 1961.0, 1986.0, 2005.0] {
+            let (before, after) = (delta_t_seconds(days_from_year(year - 1e-6)), delta_t_seconds(days_from_year(year + 1e-6)));
+            assert!((before - after).abs() < 1.0, "{year}: {before} s then {after} s");
+        }
+        let now = days_from_year(2026.98);
+        assert!(((tt_from_utc(now) - now) * 86_400.0 - 69.2).abs() < 1e-6);
     }
 
     #[test]
