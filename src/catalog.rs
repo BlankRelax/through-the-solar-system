@@ -1240,7 +1240,7 @@ pub static BODIES: &[Body] = &[
             ("Mass", "95 Earths"),
             ("Distance from Sun", "9.5 AU (1.43 billion km)"),
             ("Year", "29.5 Earth years"),
-            ("Day", "10 h 33 min"),
+            ("Day", "10 h 39 min by its radio emissions, which set its longitudes; waves in its rings put the deep interior at 10 h 33 min"),
             ("Axial tilt", "26.7°"),
             ("Mean density", "0.69 g/cm³ (water is 1.0)"),
             ("Moons", "274 known (2025)"),
@@ -1523,7 +1523,7 @@ pub static BODIES: &[Body] = &[
             ("Mass", "17.1 Earths"),
             ("Distance from Sun", "30.1 AU (4.5 billion km)"),
             ("Year", "164.8 Earth years"),
-            ("Day", "16 h 6 min"),
+            ("Day", "15 h 58 min, the IAU's figure from long-lived cloud features; Voyager 2's radio period was 16.11 hours"),
             ("Axial tilt", "28.3°"),
             ("Moons", "16 known"),
         ],
@@ -2268,6 +2268,7 @@ pub fn tour() -> impl Iterator<Item = usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::astro;
 
     /// Whether a hypothesis rests on "a 2024 study" (or reanalysis, simulation, model)
     /// of a particular year, which a reader should be able to look up.
@@ -2357,5 +2358,206 @@ mod tests {
             let name = file.strip_suffix(".webp").unwrap_or_else(|| panic!("{file} in web/textures is not a WebP map"));
             assert!(names.contains(&name), "{file} is shipped but nothing in the catalogue uses it");
         }
+    }
+
+    /// A quantity as a panel figure gives it: the first number in the text
+    /// that has a unit the model can answer in, in that unit's base (AU,
+    /// km, days, km/s or degrees); half the last digit written, which is
+    /// how closely the figure was meant ("0.39" to 0.005, "11,000" to
+    /// 500); and whether the text calls it approximate.
+    struct Figure {
+        value: f64,
+        unit: Unit,
+        half_digit: f64,
+        about: bool,
+    }
+
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Unit {
+        Au,
+        Km,
+        Days,
+        KmPerSecond,
+        Degrees,
+    }
+
+    impl Figure {
+        fn parse(text: &str) -> Option<Figure> {
+            let about = text.contains("about") || text.contains("roughly");
+            let words: Vec<&str> = text.split_whitespace().map(|w| w.trim_matches(|c| matches!(c, '(' | ')' | ',' | ';' | ':'))).collect();
+            // A number with its thousands separators, and half its last digit.
+            let number = |w: &str| -> Option<(f64, f64)> {
+                let digits = w.replace(',', "");
+                if digits.is_empty() || !digits.bytes().all(|c| c.is_ascii_digit() || c == b'.') {
+                    return None;
+                }
+                let half = match digits.split_once('.') {
+                    Some((_, frac)) => 0.5 * 10f64.powi(-(frac.len() as i32)),
+                    None => 0.5 * 10f64.powi((digits.len() - digits.trim_end_matches('0').len()) as i32),
+                };
+                Some((digits.parse().ok()?, half))
+            };
+            for (k, word) in words.iter().enumerate() {
+                if let Some((value, half)) = word.strip_suffix('°').and_then(number) {
+                    return Some(Figure { value, unit: Unit::Degrees, half_digit: half, about });
+                }
+                let Some((value, half)) = number(word) else { continue };
+                let next = |n: usize| words.get(k + n).copied().unwrap_or("");
+                // "22 or 45 hours": the first figure takes the unit of the second.
+                let or = if next(1) == "or" && number(next(2)).is_some() { 2 } else { 0 };
+                let (unit, scale) = match next(1 + or) {
+                    "AU" => (Unit::Au, 1.0),
+                    "km" => (Unit::Km, 1.0),
+                    "million" if next(2 + or) == "km" => (Unit::Km, 1e6),
+                    "km/s" => (Unit::KmPerSecond, 1.0),
+                    "days" => (Unit::Days, 1.0),
+                    "years" => (Unit::Days, astro::DAYS_PER_YEAR),
+                    "hours" => (Unit::Days, 1.0 / 24.0),
+                    "Earth" if next(2 + or) == "days" => (Unit::Days, 1.0),
+                    "Earth" if next(2 + or) == "years" => (Unit::Days, astro::DAYS_PER_YEAR),
+                    "h" => {
+                        // "23 h 56 min", or hours alone.
+                        let (minutes, half) = number(next(2)).filter(|_| next(3) == "min").unwrap_or((0.0, half * 60.0));
+                        return Some(Figure {
+                            value: (value * 60.0 + minutes) / 1_440.0,
+                            unit: Unit::Days,
+                            half_digit: half / 1_440.0,
+                            about,
+                        });
+                    }
+                    _ => continue,
+                };
+                return Some(Figure { value: value * scale, unit, half_digit: half * scale, about });
+            }
+            None
+        }
+    }
+
+    /// The decimal year of the first "<day> <Month> <year>" in a figure.
+    fn date_in(text: &str) -> Option<f64> {
+        const MONTHS: [&str; 12] =
+            ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        const FIRST_DAY: [f64; 12] = [0.0, 31.0, 59.0, 90.0, 120.0, 151.0, 181.0, 212.0, 243.0, 273.0, 304.0, 334.0];
+        let words: Vec<&str> = text.split_whitespace().map(|w| w.trim_matches(',')).collect();
+        words.windows(3).find_map(|w| {
+            let month = MONTHS.iter().position(|m| *m == w[1])?;
+            let (day, year): (f64, f64) = (w[0].parse().ok()?, w[2].parse().ok()?);
+            Some(year + (FIRST_DAY[month] + day - 1.0) / astro::DAYS_PER_YEAR)
+        })
+    }
+
+    #[test]
+    fn the_figures_in_the_panels_agree_with_the_model() {
+        // The figures in each panel were typed by hand, and the elements
+        // that move each object were fitted or looked up on their own, so a
+        // figure can part from the model it describes: Neptune's day was
+        // given as Voyager's 16 h 6 min while the IAU spin the game draws,
+        // from cloud features followed since, is 15 h 58 min. Every figure
+        // the model can answer — a distance from the Sun or from a parent,
+        // a year or an orbital period, a day, an axial tilt, a radius or a
+        // diameter, a perihelion or an aphelion, a speed, a launch date —
+        // is read back and compared with it, to half the last digit written
+        // plus half a percent, or two percent where the text says "about".
+        use crate::astro::{AU_KM, DAYS_PER_YEAR};
+        use crate::sim::{kepler_for, Sim};
+        use glam::DVec3;
+        // "now", for a figure that gives today's distance.
+        let now = Sim::new(astro::days_from_year(2027.0));
+        let mut checked = 0;
+        let mut wrong = Vec::new();
+        for (i, b) in BODIES.iter().enumerate() {
+            let [a, e, ..] = match b.motion {
+                Motion::Orbit(spec) | Motion::Craft { orbit: spec, .. } => kepler_for(&spec, 0.0).at_j2000,
+                _ => [f64::NAN; 6],
+            };
+            let period_days = match b.motion {
+                Motion::Orbit(_) | Motion::Craft { .. } if e < 1.0 => a.powf(1.5) * DAYS_PER_YEAR,
+                Motion::Moon { period_days, .. } => period_days,
+                Motion::Lunar => 27.321_661,
+                _ => f64::NAN,
+            };
+            let from_parent_km = match b.motion {
+                Motion::Moon { a_km, .. } => a_km,
+                Motion::Lunar => 384_400.0,
+                Motion::Lagrange { au, .. } => au * AU_KM,
+                _ => f64::NAN,
+            };
+            let spin_days = match b.spin {
+                Spin::Iau { rate, .. } => 360.0 / rate.abs(),
+                Spin::Simple { hours } => hours / 24.0,
+                _ => f64::NAN,
+            };
+            // The axial tilt is measured from the body's own orbit, which
+            // for Mars lies 1.85° from the ecliptic, and from the pole it
+            // turns anticlockwise about: for Uranus the south one, by the
+            // IAU's naming, which puts it over 90°.
+            let tilt = match (b.spin, b.motion) {
+                (Spin::Iau { ra, dec, rate, .. }, Motion::Orbit(spec)) => {
+                    let [_, _, i, _, _, node] = kepler_for(&spec, 0.0).at_j2000.map(f64::to_radians);
+                    let normal = DVec3::new(i.sin() * node.sin(), -i.sin() * node.cos(), i.cos());
+                    let north = astro::equatorial_to_ecliptic(astro::radec(ra, dec)).angle_between(normal).to_degrees();
+                    if rate < 0.0 {
+                        180.0 - north
+                    } else {
+                        north
+                    }
+                }
+                _ => f64::NAN,
+            };
+            let launched = match b.motion {
+                Motion::Probe { launched, .. } | Motion::Craft { launched, .. } | Motion::Lagrange { launched, .. } => Some(launched),
+                _ => None,
+            };
+            if launched.is_some() {
+                assert!(b.stats.iter().any(|(k, _)| *k == "Launched"), "{}'s panel has no launch date", b.id);
+            }
+            for &(key, text) in b.stats {
+                if key == "Launched" {
+                    let date = date_in(text).unwrap_or_else(|| panic!("{}: no date in {text:?}", b.id));
+                    let year = launched.unwrap_or_else(|| panic!("{} has a launch date but is never launched", b.id));
+                    assert!((date - year).abs() < 5.0 / DAYS_PER_YEAR, "{}: launched {text:?}, the model says {year}", b.id);
+                    checked += 1;
+                    continue;
+                }
+                let Some(f) = Figure::parse(text) else { continue };
+                let model = match (key, f.unit) {
+                    ("Year" | "Orbit", Unit::Days) => period_days,
+                    ("Orbit", Unit::Km) => from_parent_km,
+                    ("Distance from Sun", Unit::Au) if text.contains(" now") => now.states[i].au.length(),
+                    ("Distance from Sun", Unit::Au) => a,
+                    (k, Unit::Km) if k.starts_with("Distance from ") => from_parent_km,
+                    ("Day" | "Rotation", Unit::Days) => spin_days,
+                    // A solar day: the spin less the orbit's share of it.
+                    (k, Unit::Days) if k.starts_with("Solar day") => 1.0 / (1.0 / spin_days - 1.0 / period_days),
+                    ("Axial tilt", Unit::Degrees) => tilt,
+                    ("Mean radius" | "Equatorial radius" | "Radius", Unit::Km) => b.radius_km,
+                    ("Diameter", Unit::Km) => 2.0 * b.radius_km,
+                    ("Closest to the Sun" | "Closest to Sun", Unit::Au) => a * (1.0 - e),
+                    ("Closest to the Sun", Unit::Km) if text.contains("above the surface") => a * (1.0 - e) * AU_KM - 695_700.0,
+                    ("Farthest from Sun", Unit::Au) if !text.contains("over") => a * (1.0 + e),
+                    ("Speed", Unit::KmPerSecond) => match b.motion {
+                        Motion::Probe { au_per_year, .. } => au_per_year * AU_KM / (DAYS_PER_YEAR * 86_400.0),
+                        _ => f64::NAN,
+                    },
+                    // What is left of a hyperbola's speed far from the Sun:
+                    // sqrt(GM/|a|), with sqrt(GM) 29.785 km/s at 1 AU.
+                    ("Speed far from the Sun", Unit::KmPerSecond) if e > 1.0 => 29.784_7 / (-a).sqrt(),
+                    _ => continue,
+                };
+                assert!(!model.is_nan(), "{}: nothing in the model answers {key}: {text:?}", b.id);
+                // The game turns each planet about the mean pole of its IAU
+                // model; the real pole nods about it, Neptune's by half a
+                // degree as Triton's orbit precesses, so a tilt gets that much.
+                let nod = if f.unit == Unit::Degrees { 0.5 } else { 0.0 };
+                let slack = f.half_digit + nod + f.value * if f.about { 0.02 } else { 0.005 };
+                if (f.value - model).abs() > slack {
+                    wrong.push(format!("{}: the panel says {key}: {text:?}, the model {model:.4} ({:?})", b.id, f.unit));
+                }
+                checked += 1;
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+        // A floor, so that a parser that quietly read nothing would show.
+        assert!(checked >= 120, "only {checked} figures were checked");
     }
 }

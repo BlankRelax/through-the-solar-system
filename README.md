@@ -150,8 +150,10 @@ among other things, where JPL Horizons puts the planets in 1800, 1900, 2000, 202
 face Earth, Mars, Jupiter and Saturn turn to the Sun on those dates, the times of new and full Moons
 at eclipses, that the Moon's shadow falls on Earth at the solar eclipses of 2024–2026 and at no
 other time, the dates of Halley's Comet's 1835, 1910 and 1986 perihelia, the current distances of
-Eris, Sedna, Makemake and Haumea, where JPL Horizons put the other moons in 1850, 2000 and 2026, and
-where it puts the asteroids and trans-Neptunian objects in 1800, 2000, 2026 and 2050.
+Eris, Sedna, Makemake and Haumea, where JPL Horizons put the other moons in 1850, 2000 and 2026,
+where it puts the asteroids and trans-Neptunian objects in 1800, 2000, 2026 and 2050, and that the
+figures in the panels (distances, years, days, tilts, radii, launch dates) agree with the model that
+moves each object.
 
 ### Adding or correcting an annotation
 
@@ -159,7 +161,10 @@ Each object is one `Body` in `src/catalog.rs`. Facts are `fact(text, source)`; h
 `idea(status, text)`, or `cited(status, text, source)` when they rest on a particular study, where
 the status is one of `Leading`, `Supported`, `Debated`, `Open`, `Disputed` or `Speculative`. The
 tests require every object to have figures, at least one fact with a source and at least one
-hypothesis, and a hypothesis that leans on "a 2024 study" to name it.
+hypothesis, and a hypothesis that leans on "a 2024 study" to name it. A figure the model can answer
+(a distance from the Sun or from a parent, a year or an orbital period, a day, an axial tilt, a
+radius or a diameter, a perihelion, a speed, a launch date) must agree with it to half the last digit
+written plus half a percent, or two percent where the text says "about".
 
 ## Accuracy
 
