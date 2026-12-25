@@ -171,7 +171,10 @@ written plus half a percent, or two percent where the text says "about".
 Facts were written from NASA, ESA, JPL, IAU and peer-reviewed sources and phrased conservatively;
 hypotheses are labelled by how settled they are, and the field moves quickly. Positions of the
 planets stay within 0.2° of JPL Horizons over 1800–2050 (Saturn, which Jupiter swings about most,
-strays furthest; the other planets stay within 0.1°). Ceres, Vesta and the trans-Neptunian objects
+strays furthest; the other planets stay within 0.1°). The clock shows UTC; the orbits and
+rotations are computed in Terrestrial Time, the uniform time the ephemerides keep, which runs
+69 seconds ahead of it today (ΔT), so that Mars, Jupiter and Saturn turn the right face to the Sun
+to within a quarter of a degree. Ceres, Vesta and the trans-Neptunian objects
 each run on one fixed ellipse, with mean elements fitted to JPL Horizons positions a year apart over
 1800–2050: the trans-Neptunian objects stay within 0.05° of Horizons throughout, and Ceres and
 Vesta, which Jupiter perturbs, within 0.8°. The other moons are drawn at squeezed distances from
