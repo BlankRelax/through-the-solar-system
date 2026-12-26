@@ -13,7 +13,7 @@
 //   WINDOW=390x844 node scripts/check.mjs earth saturn
 //
 // With PAGE set (the single-file build) the screenshots go to .check/single-file/.
-// WINDOW sets the window's size in CSS pixels (1280x800 unless given): at a
+// WINDOW sets the page's size in CSS pixels (1280x800 unless given): at a
 // phone's, where the panel becomes a bottom sheet and the control bar wraps,
 // the screenshots go to .check/<size>/.
 // Needs Node 22+ (for the global WebSocket) and Chrome or Edge; set CHROME to
@@ -30,6 +30,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIST = join(ROOT, 'dist');
 const WINDOW = process.env.WINDOW ?? '1280x800';
 if (!/^\d+x\d+$/.test(WINDOW)) throw new Error(`WINDOW must be <width>x<height>, not ${WINDOW}`);
+const [WIDTH, HEIGHT] = WINDOW.split('x').map(Number);
 const OUT = join(ROOT, '.check', process.env.PAGE ? 'single-file' : WINDOW === '1280x800' ? '' : WINDOW);
 const PROFILE = join(tmpdir(), `tss-check-${process.pid}`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -118,6 +119,10 @@ await send('Page.enable');
 await send('Runtime.enable');
 await send('Log.enable');
 await send('Emulation.setFocusEmulationEnabled', { enabled: true });
+// The page is given its size outright. --window-size above is the window's,
+// of which headless Chrome keeps 200 px for a frame it never draws, so the
+// page the checks ran on was 1280 × 600, and the "phone" 390 × 644.
+await send('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
 on('Runtime.exceptionThrown', (p) => problems.push(`exception: ${p.exceptionDetails.exception?.description ?? p.exceptionDetails.text}`));
 on('Runtime.consoleAPICalled', (p) => {
   if (p.type === 'error' || p.type === 'warning') problems.push(`console.${p.type}: ${p.args.map((a) => a.value ?? a.description).join(' ')}`);
@@ -147,8 +152,9 @@ await send('Page.navigate', { url: process.env.PAGE ?? BASE });
 await loaded;
 await sleep(4000);
 await shot('00-intro');
-if (!(await evaluate(`!!document.querySelector('[data-action=explore]')`))) {
-  console.log(['the game did not start', ...problems].join(String.fromCharCode(10)));
+const size = await evaluate(`innerWidth + 'x' + innerHeight`);
+if (size !== WINDOW || !(await evaluate(`!!document.querySelector('[data-action=explore]')`))) {
+  console.log([size === WINDOW ? 'the game did not start' : `the page is ${size}, not ${WINDOW}`, ...problems].join(String.fromCharCode(10)));
   chrome.kill();
   server.close();
   process.exit(1);
