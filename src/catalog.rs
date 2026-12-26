@@ -1750,7 +1750,6 @@ pub static BODIES: &[Body] = &[
         parent: Some("sun"),
         tagline: "A large Kuiper belt world with rings where rings should not be able to exist.",
         radius_km: 543.0,
-        // JPL SBDB solution of 9 October 2026, epoch 2026 June 9.
         motion: Motion::Orbit(OrbitSpec::Classical { a: 43.311_858, e: 0.036_817, i: 7.990_0, node: 188.921_0, peri: 157.977_3, m: 296.269_3, epoch: 2025.00068 }),
         spin: Spin::Simple { hours: 17.68 },
         look: Look {
@@ -1767,7 +1766,7 @@ pub static BODIES: &[Body] = &[
         },
         stats: &[
             ("Diameter", "about 1,090 km (under half Pluto's)"),
-            ("Distance from Sun", "43.2 AU average (41.6–44.7)"),
+            ("Distance from Sun", "43.3 AU average (41.7–44.9 AU)"),
             ("Year", "about 284 Earth years"),
             ("Day", "17.7 hours"),
             ("Moons", "Weywot, and a tiny second moon reported in 2025"),
@@ -1905,7 +1904,6 @@ pub static BODIES: &[Body] = &[
         parent: Some("sun"),
         tagline: "A deep-red world almost 90 AU out, named by a public vote.",
         radius_km: 615.0,
-        // JPL SBDB solution of 27 August 2026, epoch 2026 June 9.
         motion: Motion::Orbit(OrbitSpec::Classical { a: 67.077_907, e: 0.503_730, i: 30.803_0, node: 336.839_6, peri: 207.016_2, m: 109.940_3, epoch: 2025.00068 }),
         // The K2 light curve allows 22.4 or 44.8 hours (Pál et al. 2016).
         spin: Spin::Simple { hours: 22.4 },
@@ -1946,7 +1944,6 @@ pub static BODIES: &[Body] = &[
         parent: Some("sun"),
         tagline: "Pluto's opposite number: the same orbit, half a turn out of step, with a moon nearly half its size.",
         radius_km: 455.0,
-        // JPL SBDB solution of 6 June 2026, epoch 2026 June 9.
         motion: Motion::Orbit(OrbitSpec::Classical { a: 39.271_364, e: 0.223_981, i: 20.567_6, node: 268.589_0, peri: 73.084_2, m: 187.530_6, epoch: 2025.00068 }),
         // Poorly known: light curves hint at about 10 hours (Ortiz et al. 2011).
         spin: Spin::Simple { hours: 10.0 },
@@ -1960,7 +1957,7 @@ pub static BODIES: &[Body] = &[
         },
         stats: &[
             ("Diameter", "about 910 km"),
-            ("Distance from Sun", "about 48 AU now (30.7–48.1 AU)"),
+            ("Distance from Sun", "about 48 AU now (30.5–48.1 AU)"),
             ("Year", "about 247 Earth years (two for every three of Neptune's)"),
             ("Day", "uncertain; light curves hint at about 10 hours"),
             ("Moons", "1 (Vanth, about 443 km across)"),
@@ -2447,6 +2444,23 @@ mod tests {
         }
     }
 
+    /// The orbit's nearest and farthest points from the Sun as a figure
+    /// gives them in a range, "(29.7–49.3 AU)" or "(46–70 million km)",
+    /// in AU, with half the last digit written (of the coarser of the two).
+    fn range_in(text: &str) -> Option<(f64, f64, f64)> {
+        let words: Vec<&str> = text.split_whitespace().map(|w| w.trim_matches(|c| matches!(c, '(' | ')' | ','))).collect();
+        words.iter().enumerate().find_map(|(k, w)| {
+            let (lo, hi) = w.split_once('–')?;
+            let scale = match (words.get(k + 1).copied(), words.get(k + 2).copied()) {
+                (Some("AU"), _) => 1.0,
+                (Some("million"), Some("km")) => 1e6 / astro::AU_KM,
+                _ => return None,
+            };
+            let half = |n: &str| n.split_once('.').map_or(0.5, |(_, frac)| 0.5 * 10f64.powi(-(frac.len() as i32)));
+            Some((lo.parse::<f64>().ok()? * scale, hi.parse::<f64>().ok()? * scale, half(lo).max(half(hi)) * scale))
+        })
+    }
+
     /// The decimal year of the first "<day> <Month> <year>" in a figure.
     fn date_in(text: &str) -> Option<f64> {
         const MONTHS: [&str; 12] =
@@ -2466,12 +2480,15 @@ mod tests {
         // that move each object were fitted or looked up on their own, so a
         // figure can part from the model it describes: Neptune's day was
         // given as Voyager's 16 h 6 min while the IAU spin the game draws,
-        // from cloud features followed since, is 15 h 58 min. Every figure
-        // the model can answer — a distance from the Sun or from a parent,
-        // a year or an orbital period, a day, an axial tilt, a radius or a
-        // diameter, a perihelion or an aphelion, a speed, a launch date —
-        // is read back and compared with it, to half the last digit written
-        // plus half a percent, or two percent where the text says "about".
+        // from cloud features followed since, is 15 h 58 min, and Orcus's
+        // nearest point was given as 30.7 AU where its ellipse comes in to
+        // 30.5. Every figure the model can answer — a distance from the Sun
+        // or from a parent, a year or an orbital period, a day, an axial
+        // tilt, a radius or a diameter, a perihelion or an aphelion (alone,
+        // or as the range in brackets after a mean distance), a speed, a
+        // launch date — is read back and compared with it, to half the
+        // last digit written plus half a percent, or two percent where the
+        // text says "about".
         use crate::astro::{AU_KM, DAYS_PER_YEAR};
         use crate::sim::{kepler_for, Sim};
         use glam::DVec3;
@@ -2533,6 +2550,17 @@ mod tests {
                     checked += 1;
                     continue;
                 }
+                // "39.5 AU average (29.7–49.3 AU)": the range is the ellipse's
+                // nearest and farthest points.
+                if let Some((near, far, half)) = range_in(text).filter(|_| matches!(key, "Distance from Sun" | "Orbit")) {
+                    assert!(!a.is_nan(), "{}: nothing in the model answers {key}: {text:?}", b.id);
+                    for (what, figure, model) in [("nearest", near, a * (1.0 - e)), ("farthest", far, a * (1.0 + e))] {
+                        if (figure - model).abs() > half + figure * 0.005 {
+                            wrong.push(format!("{}: the panel says {key}: {text:?}, the model's {what} point is {model:.4} AU", b.id));
+                        }
+                        checked += 1;
+                    }
+                }
                 let Some(f) = Figure::parse(text) else { continue };
                 let model = match (key, f.unit) {
                     ("Year" | "Orbit", Unit::Days) => period_days,
@@ -2572,6 +2600,6 @@ mod tests {
         }
         assert!(wrong.is_empty(), "{}", wrong.join("\n"));
         // A floor, so that a parser that quietly read nothing would show.
-        assert!(checked >= 120, "only {checked} figures were checked");
+        assert!(checked >= 145, "only {checked} figures were checked");
     }
 }

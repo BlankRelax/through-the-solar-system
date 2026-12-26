@@ -13,9 +13,10 @@
 //   WINDOW=390x844 node scripts/check.mjs earth saturn
 //
 // With PAGE set (the single-file build) the screenshots go to .check/single-file/.
-// WINDOW sets the window's size in CSS pixels (1280x800 unless given): at a
+// WINDOW sets the page's size in CSS pixels (1280x800 unless given): at a
 // phone's, where the panel becomes a bottom sheet and the control bar wraps,
-// the screenshots go to .check/<size>/.
+// or a tablet's, where the side panel reaches the readout's rows, the
+// screenshots go to .check/<size>/.
 // Needs Node 22+ (for the global WebSocket) and Chrome or Edge; set CHROME to
 // its path if it is not found.
 
@@ -30,6 +31,11 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIST = join(ROOT, 'dist');
 const WINDOW = process.env.WINDOW ?? '1280x800';
 if (!/^\d+x\d+$/.test(WINDOW)) throw new Error(`WINDOW must be <width>x<height>, not ${WINDOW}`);
+const [WIDTH, HEIGHT] = WINDOW.split('x').map(Number);
+// A page taller than it is wide is a phone or a tablet held upright, and is
+// checked as one: a touch screen with a coarse pointer, on which the
+// stylesheet makes the labels taller and wider for a finger to land on.
+const TOUCH = HEIGHT > WIDTH;
 const OUT = join(ROOT, '.check', process.env.PAGE ? 'single-file' : WINDOW === '1280x800' ? '' : WINDOW);
 const PROFILE = join(tmpdir(), `tss-check-${process.pid}`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -118,6 +124,12 @@ await send('Page.enable');
 await send('Runtime.enable');
 await send('Log.enable');
 await send('Emulation.setFocusEmulationEnabled', { enabled: true });
+// The page is given its size outright. --window-size above is the window's,
+// of which headless Chrome keeps 200 px for a frame it never draws, so the
+// page the checks ran on was 1280 × 600, and the "phone" 390 × 644. Mobile
+// emulation gives the page a coarse pointer that cannot hover.
+await send('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: TOUCH });
+if (TOUCH) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
 on('Runtime.exceptionThrown', (p) => problems.push(`exception: ${p.exceptionDetails.exception?.description ?? p.exceptionDetails.text}`));
 on('Runtime.consoleAPICalled', (p) => {
   if (p.type === 'error' || p.type === 'warning') problems.push(`console.${p.type}: ${p.args.map((a) => a.value ?? a.description).join(' ')}`);
@@ -147,8 +159,10 @@ await send('Page.navigate', { url: process.env.PAGE ?? BASE });
 await loaded;
 await sleep(4000);
 await shot('00-intro');
-if (!(await evaluate(`!!document.querySelector('[data-action=explore]')`))) {
-  console.log(['the game did not start', ...problems].join(String.fromCharCode(10)));
+const size = await evaluate(`innerWidth + 'x' + innerHeight + (matchMedia('(pointer: coarse)').matches ? ' touch' : '')`);
+const wanted = WINDOW + (TOUCH ? ' touch' : '');
+if (size !== wanted || !(await evaluate(`!!document.querySelector('[data-action=explore]')`))) {
+  console.log([size === wanted ? 'the game did not start' : `the page is ${size}, not ${wanted}`, ...problems].join(String.fromCharCode(10)));
   chrome.kill();
   server.close();
   process.exit(1);
@@ -188,7 +202,9 @@ if (!focused) {
 // that is up (the game places them by their measured size: a pixel of
 // slack covers the rounding of their positions). Placed by an estimate of
 // their size, labels overlapped by 2 px, and 6 px on a phone, and a label
-// at an edge was cut to its last letters.
+// at an edge was cut to its last letters. The readout must be clear of an
+// open panel too: on a tablet held upright the panel covered the end of
+// its longest line.
 const labelProblems = (where) => evaluate(`(() => {
   const o = document.querySelector('.tss').getBoundingClientRect();
   const rect = (e) => { const r = e.getBoundingClientRect(); return [r.left - o.left, r.top - o.top, r.right - o.left, r.bottom - o.top]; };
@@ -196,6 +212,8 @@ const labelProblems = (where) => evaluate(`(() => {
   const blocks = ['.tss-hud', '.tss-bar', '.tss-panel:not([hidden])', '.tss-toast.is-on'].flatMap((s) => [...document.querySelectorAll(s)]).map(rect);
   const labels = [...document.querySelectorAll('.tss-label:not([hidden])')].map((l) => ({ name: l.textContent, r: rect(l) }));
   const problems = [];
+  const hud = rect(document.querySelector('.tss-hud'));
+  for (const panel of document.querySelectorAll('.tss-panel:not([hidden])')) if (meet(hud, rect(panel))) problems.push('the readout lies under the panel');
   for (const [k, a] of labels.entries()) {
     if (a.r[0] < -1 || a.r[1] < -1 || a.r[2] > o.width + 1 || a.r[3] > o.height + 1) problems.push(a.name + ' runs off the edge');
     if (blocks.some((b) => meet(a.r, b))) problems.push(a.name + ' lies over the readout, controls, panel or notice');

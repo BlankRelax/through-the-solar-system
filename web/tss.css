@@ -133,7 +133,10 @@
   position: absolute;
   top: 10px;
   left: 12px;
-  max-width: min(460px, calc(100% - 24px));
+  /* The game sets --tss-hud-max (Ui::fit_hud) to the room left of a panel
+     open beside the readout, which on a tablet held upright would otherwise
+     cover the end of its longest line. */
+  max-width: min(460px, calc(100% - 24px), var(--tss-hud-max, 100%));
   padding: 8px 12px;
   border-radius: var(--tss-radius);
   background: rgba(0, 0, 0, 0.45);

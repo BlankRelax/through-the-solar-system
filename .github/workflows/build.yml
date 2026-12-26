@@ -48,6 +48,11 @@ jobs:
         env:
           CI: 'true'
           WINDOW: 390x844
+      # And at a tablet's, held upright, where the side panel reaches the readout's rows.
+      - run: node scripts/check.mjs earth saturn
+        env:
+          CI: 'true'
+          WINDOW: 768x1024
       - uses: actions/upload-artifact@v4
         if: always()
         with:
