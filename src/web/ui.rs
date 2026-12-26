@@ -125,6 +125,9 @@ pub struct Ui {
     /// The canvas carries `is-over` while a click would pick something.
     pointer_over: bool,
     hud: HtmlElement,
+    /// The room the readout is held to beside an open panel, in CSS px,
+    /// as last given to the stylesheet; see `fit_hud`.
+    hud_max: Option<i32>,
     bar: HtmlElement,
     date: HtmlElement,
     where_: HtmlElement,
@@ -242,6 +245,7 @@ impl Ui {
             labels_measured: false,
             pointer_over: false,
             hud: find(&root, ".tss-hud"),
+            hud_max: None,
             bar: find(&root, ".tss-bar"),
             date: find(&root, ".tss-date"),
             where_: find(&root, ".tss-where"),
@@ -332,6 +336,33 @@ impl Ui {
 
     pub fn hud_bottom(&self) -> f64 {
         self.hud.get_bounding_client_rect().bottom() - self.root.get_bounding_client_rect().top()
+    }
+
+    /// Keeps the readout short of a panel open beside it. The readout's
+    /// longest line, "0.98 AU from the Sun · sunlight here is 8 min 11 s
+    /// old", runs some 410 px from the left edge, and the panel starts
+    /// 400 px from the right: on a screen between 640 and 810 px wide, a
+    /// tablet held upright, the panel lay over the line's last words. The
+    /// room the readout has goes to the stylesheet through a custom
+    /// property, set through the CSSOM like the notice's position, so that
+    /// the line wraps short of the panel; it is lifted again when the panel
+    /// closes or lies below the readout, as a phone's bottom sheet does.
+    pub fn fit_hud(&mut self) {
+        let hud = self.hud.get_bounding_client_rect();
+        let beside = (!self.panel.hidden())
+            .then(|| self.panel.get_bounding_client_rect())
+            .filter(|p| p.top() < hud.bottom() && p.bottom() > hud.top() && p.left() > hud.left());
+        // Never so narrow that a date no longer fits on a line.
+        let max = beside.map(|p| (p.left() - hud.left() - TOAST_GAP).max(200.0).round() as i32);
+        if max == self.hud_max {
+            return;
+        }
+        let style = self.hud.style();
+        match max {
+            Some(px) => style.set_property("--tss-hud-max", &format!("{px}px")).ok(),
+            None => style.remove_property("--tss-hud-max").map(|_| ()).ok(),
+        };
+        self.hud_max = max;
     }
 
     /// Screen areas labels should keep clear of (left, top, right, bottom,

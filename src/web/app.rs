@@ -358,7 +358,9 @@ impl App {
         // and notice the labels keep clear of are measured then too, and
         // at once when the panel or notice has appeared, gone or changed
         // this frame: measured only on the tick, labels sat under a newly
-        // opened panel for up to six frames before they moved.
+        // opened panel for up to six frames before they moved. The readout
+        // makes way for a panel beside it first, and the notice is placed
+        // around the readout as it then is.
         let tick = now_ms - self.hud_ms > 100.0;
         if tick {
             self.hud_ms = now_ms;
@@ -366,6 +368,7 @@ impl App {
         }
         if tick || self.ui.take_change() {
             self.ui.measure_labels();
+            self.ui.fit_hud();
             self.ui.place_toast();
             self.obstacles = self.ui.obstacles();
             self.frame_goal = self.framing_goal();

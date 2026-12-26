@@ -89,7 +89,8 @@ node scripts/build.mjs     # dist/ (a static site) and dist-single/ (one HTML fi
 node scripts/check.mjs     # optional: fly around in headless Chrome, screenshots in .check/
 ```
 
-`WINDOW=390x844 node scripts/check.mjs earth saturn` runs the browser check at a phone's size.
+`WINDOW=390x844 node scripts/check.mjs earth saturn` runs the browser check at a phone's size, and
+`WINDOW=768x1024` at a tablet's.
 
 Serve `dist/` with any static web server (for example `python -m http.server -d dist`); opening
 `dist/index.html` straight from disk does not work, because browsers will not load WebAssembly

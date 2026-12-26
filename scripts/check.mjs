@@ -15,7 +15,8 @@
 // With PAGE set (the single-file build) the screenshots go to .check/single-file/.
 // WINDOW sets the page's size in CSS pixels (1280x800 unless given): at a
 // phone's, where the panel becomes a bottom sheet and the control bar wraps,
-// the screenshots go to .check/<size>/.
+// or a tablet's, where the side panel reaches the readout's rows, the
+// screenshots go to .check/<size>/.
 // Needs Node 22+ (for the global WebSocket) and Chrome or Edge; set CHROME to
 // its path if it is not found.
 
@@ -194,7 +195,9 @@ if (!focused) {
 // that is up (the game places them by their measured size: a pixel of
 // slack covers the rounding of their positions). Placed by an estimate of
 // their size, labels overlapped by 2 px, and 6 px on a phone, and a label
-// at an edge was cut to its last letters.
+// at an edge was cut to its last letters. The readout must be clear of an
+// open panel too: on a tablet held upright the panel covered the end of
+// its longest line.
 const labelProblems = (where) => evaluate(`(() => {
   const o = document.querySelector('.tss').getBoundingClientRect();
   const rect = (e) => { const r = e.getBoundingClientRect(); return [r.left - o.left, r.top - o.top, r.right - o.left, r.bottom - o.top]; };
@@ -202,6 +205,8 @@ const labelProblems = (where) => evaluate(`(() => {
   const blocks = ['.tss-hud', '.tss-bar', '.tss-panel:not([hidden])', '.tss-toast.is-on'].flatMap((s) => [...document.querySelectorAll(s)]).map(rect);
   const labels = [...document.querySelectorAll('.tss-label:not([hidden])')].map((l) => ({ name: l.textContent, r: rect(l) }));
   const problems = [];
+  const hud = rect(document.querySelector('.tss-hud'));
+  for (const panel of document.querySelectorAll('.tss-panel:not([hidden])')) if (meet(hud, rect(panel))) problems.push('the readout lies under the panel');
   for (const [k, a] of labels.entries()) {
     if (a.r[0] < -1 || a.r[1] < -1 || a.r[2] > o.width + 1 || a.r[3] > o.height + 1) problems.push(a.name + ' runs off the edge');
     if (blocks.some((b) => meet(a.r, b))) problems.push(a.name + ' lies over the readout, controls, panel or notice');
