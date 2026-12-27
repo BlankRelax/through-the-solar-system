@@ -26,8 +26,9 @@ pub const SUN_DISPLAY_RADIUS: f64 = 8.0;
 
 // --- time ---------------------------------------------------------------------
 
-/// Days since J2000.0 (2000 January 1, 12:00 TT) for a Unix time in milliseconds.
-/// TT and UTC differ by about a minute, which nothing here can show.
+/// Days since J2000.0 (2000 January 1, 12:00) for a Unix time in
+/// milliseconds, on the civil clock (UTC) that the time came from; the
+/// models are evaluated in Terrestrial Time, which `tt_from_utc` gives.
 pub fn days_from_unix_ms(ms: f64) -> f64 {
     ms / 86_400_000.0 + UNIX_EPOCH_JD - J2000_JD
 }
