@@ -32,10 +32,11 @@ const DIST = join(ROOT, 'dist');
 const WINDOW = process.env.WINDOW ?? '1280x800';
 if (!/^\d+x\d+$/.test(WINDOW)) throw new Error(`WINDOW must be <width>x<height>, not ${WINDOW}`);
 const [WIDTH, HEIGHT] = WINDOW.split('x').map(Number);
-// A page taller than it is wide is a phone or a tablet held upright, and is
-// checked as one: a touch screen with a coarse pointer, on which the
-// stylesheet makes the labels taller and wider for a finger to land on.
-const TOUCH = HEIGHT > WIDTH;
+// A page taller than it is wide is a phone or a tablet held upright, and one
+// under 500 px on its shorter side a phone held sideways; either is checked
+// as one: a touch screen with a coarse pointer, on which the stylesheet makes
+// the labels taller and wider for a finger to land on.
+const TOUCH = HEIGHT > WIDTH || Math.min(WIDTH, HEIGHT) < 500;
 const OUT = join(ROOT, '.check', process.env.PAGE ? 'single-file' : WINDOW === '1280x800' ? '' : WINDOW);
 const PROFILE = join(tmpdir(), `tss-check-${process.pid}`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -62,9 +63,15 @@ function findChrome() {
     'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     'google-chrome',
+    'google-chrome-stable',
     'chromium',
+    'chromium-browser',
+    'microsoft-edge',
   ].filter(Boolean);
-  return candidates.find((c) => (c.includes('/') ? existsSync(c) : spawnSync(c, ['--version']).status === 0));
+  const found = candidates.find((c) => (c.includes('/') ? existsSync(c) : spawnSync(c, ['--version']).status === 0));
+  // Spawned with no path, Node only says its "file" argument is not a string.
+  if (!found) throw new Error(`Chrome or Edge not found${process.env.CHROME ? ` at CHROME=${process.env.CHROME}` : ''}: set CHROME to its path`);
+  return found;
 }
 
 const chrome = spawn(
