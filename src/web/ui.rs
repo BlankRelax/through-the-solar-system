@@ -128,6 +128,10 @@ pub struct Ui {
     /// The room the readout is held to beside an open panel, in CSS px,
     /// as last given to the stylesheet; see `fit_hud`.
     hud_max: Option<i32>,
+    /// How far up from the game's bottom edge the control bar reaches, and
+    /// how far down from its top edge the readout does, in CSS px, as last
+    /// given to the stylesheet; see `fit_panel`.
+    panel_room: Option<(i32, i32)>,
     bar: HtmlElement,
     date: HtmlElement,
     where_: HtmlElement,
@@ -246,6 +250,7 @@ impl Ui {
             pointer_over: false,
             hud: find(&root, ".tss-hud"),
             hud_max: None,
+            panel_room: None,
             bar: find(&root, ".tss-bar"),
             date: find(&root, ".tss-date"),
             where_: find(&root, ".tss-where"),
@@ -363,6 +368,38 @@ impl Ui {
             None => style.remove_property("--tss-hud-max").map(|_| ()).ok(),
         };
         self.hud_max = max;
+    }
+
+    /// Keeps the panel clear of the control bar below it. The bar wraps
+    /// into two rows on a screen under about 775 px wide and three on a
+    /// phone, and the stylesheet's figures for the panel's bottom allowed
+    /// for one row on a short screen: on a phone held sideways (667 × 375)
+    /// the panel lay 36 px over the bar's top row, covering Next stop and
+    /// the time controls. How far up from the bottom edge the bar reaches
+    /// is measured instead and handed to the stylesheet through a custom
+    /// property, --tss-bar-clear, to which the panel's bottom adds its gap.
+    /// How far down from the top edge the readout reaches goes with it, as
+    /// --tss-hud-clear: a phone's bottom sheet, which lies over the bar by
+    /// design when the phone is upright but stands on it when the phone is
+    /// held sideways, is held to the room between the two there, where on
+    /// a screen 320 px tall its fixed share of the height ran into the
+    /// readout. Nothing is written while the figures are unchanged, nor
+    /// before the game is laid out, when the bar has no height and the
+    /// stylesheet's own figures stand.
+    pub fn fit_panel(&mut self) {
+        let (root, bar, hud) =
+            (self.root.get_bounding_client_rect(), self.bar.get_bounding_client_rect(), self.hud.get_bounding_client_rect());
+        if bar.height() <= 0.0 {
+            return;
+        }
+        let room = ((root.bottom() - bar.top()).round() as i32, (hud.bottom() - root.top()).round() as i32);
+        if Some(room) == self.panel_room {
+            return;
+        }
+        let style = self.panel.style();
+        style.set_property("--tss-bar-clear", &format!("{}px", room.0)).ok();
+        style.set_property("--tss-hud-clear", &format!("{}px", room.1)).ok();
+        self.panel_room = Some(room);
     }
 
     /// Screen areas labels should keep clear of (left, top, right, bottom,
