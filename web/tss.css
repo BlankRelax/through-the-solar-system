@@ -232,7 +232,12 @@
   position: absolute;
   top: 10px;
   right: 10px;
-  bottom: 70px;
+  /* The game sets --tss-bar-clear (Ui::fit_panel) to how far up from the
+     bottom edge the control bar reaches, which depends on how many rows it
+     wraps into, and --tss-hud-clear to how far down the readout does; the
+     panel ends a gap above the bar. The fallbacks are a bar of one row
+     (two, under 900 px). */
+  bottom: calc(var(--tss-bar-clear, 56px) + 14px);
   width: min(390px, calc(100% - 20px));
   display: flex;
   flex-direction: column;
@@ -638,7 +643,7 @@
   }
 
   .tss .tss-panel {
-    bottom: 100px;
+    bottom: calc(var(--tss-bar-clear, 92px) + 8px);
   }
 }
 
@@ -680,7 +685,9 @@
     right: 6px;
     bottom: 6px;
     width: auto;
-    max-height: 58%;
+    /* and no taller than the room between the readout and the control bar,
+       which is what holds it when a short screen stands it on the bar */
+    max-height: min(58%, calc(100% - var(--tss-hud-clear, 0px) - var(--tss-bar-clear, 56px) - 8px));
   }
 
   .tss .tss-panel h2 {
@@ -699,7 +706,7 @@
   }
 
   .tss .tss-panel {
-    bottom: 56px;
+    bottom: var(--tss-bar-clear, 56px);
   }
 }
 

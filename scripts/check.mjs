@@ -15,8 +15,9 @@
 // With PAGE set (the single-file build) the screenshots go to .check/single-file/.
 // WINDOW sets the page's size in CSS pixels (1280x800 unless given): at a
 // phone's, where the panel becomes a bottom sheet and the control bar wraps,
-// or a tablet's, where the side panel reaches the readout's rows, the
-// screenshots go to .check/<size>/.
+// a tablet's, where the side panel reaches the readout's rows, or a phone's
+// held sideways, where the side panel must end above a control bar that
+// wraps, the screenshots go to .check/<size>/.
 // Needs Node 22+ (for the global WebSocket) and Chrome or Edge; set CHROME to
 // its path if it is not found.
 
@@ -211,7 +212,10 @@ if (!focused) {
 // their size, labels overlapped by 2 px, and 6 px on a phone, and a label
 // at an edge was cut to its last letters. The readout must be clear of an
 // open panel too: on a tablet held upright the panel covered the end of
-// its longest line.
+// its longest line. And the control bar must be clear of an open panel or
+// wholly under it, as a phone's bottom sheet has it by design, never cut
+// across: on a phone held sideways, where the bar wraps into two rows, the
+// panel lay over the top row.
 const labelProblems = (where) => evaluate(`(() => {
   const o = document.querySelector('.tss').getBoundingClientRect();
   const rect = (e) => { const r = e.getBoundingClientRect(); return [r.left - o.left, r.top - o.top, r.right - o.left, r.bottom - o.top]; };
@@ -219,8 +223,14 @@ const labelProblems = (where) => evaluate(`(() => {
   const blocks = ['.tss-hud', '.tss-bar', '.tss-panel:not([hidden])', '.tss-toast.is-on'].flatMap((s) => [...document.querySelectorAll(s)]).map(rect);
   const labels = [...document.querySelectorAll('.tss-label:not([hidden])')].map((l) => ({ name: l.textContent, r: rect(l) }));
   const problems = [];
+  const within = (a, b) => a[0] >= b[0] - 1 && a[1] >= b[1] - 1 && a[2] <= b[2] + 1 && a[3] <= b[3] + 1;
   const hud = rect(document.querySelector('.tss-hud'));
-  for (const panel of document.querySelectorAll('.tss-panel:not([hidden])')) if (meet(hud, rect(panel))) problems.push('the readout lies under the panel');
+  const bar = rect(document.querySelector('.tss-bar'));
+  for (const panel of document.querySelectorAll('.tss-panel:not([hidden])')) {
+    const p = rect(panel);
+    if (meet(hud, p)) problems.push('the readout lies under the panel');
+    if (meet(p, bar) && !within(bar, p)) problems.push('the panel cuts across the controls');
+  }
   for (const [k, a] of labels.entries()) {
     if (a.r[0] < -1 || a.r[1] < -1 || a.r[2] > o.width + 1 || a.r[3] > o.height + 1) problems.push(a.name + ' runs off the edge');
     if (blocks.some((b) => meet(a.r, b))) problems.push(a.name + ' lies over the readout, controls, panel or notice');
