@@ -2371,6 +2371,27 @@ mod tests {
         }
     }
 
+    #[test]
+    fn the_readme_counts_what_the_game_holds() {
+        // The README's "47 objects" and "some 57,000 asteroids, Trojans,
+        // Kuiper belt objects and Oort cloud comets" are typed by hand, and
+        // the first moves on each time an object joins the catalogue, as
+        // Iapetus, Quaoar, Gonggong and Orcus did; read back from the
+        // catalogue and the swarms, they cannot fall behind.
+        use crate::belts::{inner_belts, oort_cloud, outer_belts, STRIDE};
+        let readme = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("README.md")).unwrap();
+        // The number (with its thousands separators) that ends just before `marker`.
+        let count = |marker: &str| -> usize {
+            let end = readme.find(marker).unwrap_or_else(|| panic!("the README has no {marker:?}"));
+            let start = readme[..end].rfind(|c: char| !c.is_ascii_digit() && c != ',').map_or(0, |k| k + 1);
+            readme[start..end].replace(',', "").parse().unwrap_or_else(|_| panic!("the README has no number before {marker:?}"))
+        };
+        assert_eq!(count(" objects**"), BODIES.len(), "the README's count of objects");
+        let particles = (inner_belts().len() + outer_belts().len() + oort_cloud().len()) / STRIDE;
+        let swarms = count(" asteroids, Trojans");
+        assert!(swarms.abs_diff(particles) <= 1_000, "the README says some {swarms} swarm particles; the belts hold {particles}");
+    }
+
     /// A quantity as a panel figure gives it: the first number in the text
     /// that has a unit the model can answer in, in that unit's base (AU,
     /// km, days, km/s or degrees); half the last digit written, which is
