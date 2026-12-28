@@ -26,6 +26,8 @@ const WARPS: [(f64, &str); 8] = [
     (31_557_600.0, "1 year per second"),
 ];
 const DEFAULT_WARP: usize = 2;
+/// The warp at which the clock keeps pace with the wall clock.
+const REAL_TIME: usize = 0;
 /// The keys held to fly, by position (`KeyboardEvent.code`), so the cluster
 /// is the same whatever the keyboard's layout; see `move_camera`.
 const FLIGHT_KEYS: [&str; 14] = [
@@ -318,7 +320,12 @@ impl App {
     }
 
     pub fn frame(&mut self, now_ms: f64, width: f64, height: f64, dpr: f64) {
-        let dt = self.last_ms.map_or(0.0, |t| ((now_ms - t) / 1000.0).clamp(0.0, 0.1));
+        // A frame that comes late (a tab left in the background, where no
+        // frames come at all, or a slow machine) moves the camera by a
+        // tenth of a second at most, or a held key would carry it a long
+        // way in one step.
+        let elapsed = self.last_ms.map_or(0.0, |t| ((now_ms - t) / 1000.0).max(0.0));
+        let dt = elapsed.min(0.1);
         self.last_ms = Some(now_ms);
         self.now_ms = now_ms;
         self.width = width.max(1.0);
@@ -331,7 +338,15 @@ impl App {
         }
         if !self.paused {
             let rate = WARPS[self.warp].0 * if self.reverse { -1.0 } else { 1.0 };
-            let days = self.days + dt * rate / 86_400.0;
+            // At real time the clock takes the whole of a late frame's gap,
+            // so that it comes back from a hidden tab still telling the
+            // time, as the readout says it does: capped like the camera's
+            // step, it fell behind the wall clock by all but a tenth of a
+            // second of every such gap, and stayed behind. At a faster warp
+            // the gap is capped, so that an hour away at a year a second
+            // does not come back in 2050.
+            let step = if self.warp == REAL_TIME { elapsed } else { dt };
+            let days = self.days + step * rate / 86_400.0;
             self.days = days.clamp(FIRST_DAY, LAST_DAY);
             // The orbital elements cover 1800 to 2050. At either end the
             // clock stops and says so, rather than standing still under a

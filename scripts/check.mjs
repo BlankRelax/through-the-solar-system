@@ -19,7 +19,8 @@
 // held sideways, where the side panel must end above a control bar that
 // wraps, the screenshots go to .check/<size>/.
 // Needs Node 22+ (for the global WebSocket) and Chrome or Edge; set CHROME to
-// its path if it is not found.
+// its path if it is not found. Run as root (in a container, say) it starts
+// Chrome without its sandbox, which Chrome will not run as root.
 
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -75,6 +76,10 @@ function findChrome() {
   return found;
 }
 
+// Chrome refuses to run its sandbox as root, which is how a container (a
+// CI runner, say) usually runs; the sandbox guards against pages one does
+// not trust, and this one is the game's own.
+const AS_ROOT = process.getuid?.() === 0;
 const chrome = spawn(
   findChrome(),
   [
@@ -82,18 +87,36 @@ const chrome = spawn(
     '--remote-debugging-port=0',
     '--enable-unsafe-swiftshader',
     '--use-angle=swiftshader',
-    ...(process.env.CI ? ['--no-sandbox'] : []),
+    ...(process.env.CI || AS_ROOT ? ['--no-sandbox'] : []),
     `--window-size=${WINDOW.replace('x', ',')}`,
     '--hide-scrollbars',
     '--no-first-run',
     `--user-data-dir=${PROFILE}`,
     'about:blank',
   ],
-  { stdio: 'ignore' },
+  { stdio: ['ignore', 'ignore', 'pipe'] },
 );
+// What Chrome said, for the report if it gives up before it can be reached.
+let chromeSaid = '';
+chrome.stderr.on('data', (chunk) => (chromeSaid = (chromeSaid + chunk).slice(-2000)));
+let chromeExit = null;
+chrome.on('exit', (code, signal) => (chromeExit = signal ?? code));
+// However the check ends, an exception included, Chrome goes and its
+// profile with it: an early failure used to leave the profile in the
+// temporary folder.
+process.on('exit', () => {
+  chrome.kill();
+  try {
+    rmSync(PROFILE, { recursive: true, force: true });
+  } catch {}
+});
 
 async function socketUrl() {
   for (let i = 0; i < 100; i++) {
+    // Chrome that quits at once (run as root with its sandbox on, or a
+    // binary that cannot start) is reported in its own words, not after
+    // twenty seconds as a start that never came.
+    if (chromeExit !== null) throw new Error(`Chrome exited (${chromeExit}) before it could be reached:\n${chromeSaid.trim()}`);
     try {
       const port = readFileSync(join(PROFILE, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim();
       const page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page');
@@ -101,7 +124,7 @@ async function socketUrl() {
     } catch {}
     await sleep(200);
   }
-  throw new Error('Chrome did not start');
+  throw new Error(`Chrome did not start:\n${chromeSaid.trim()}`);
 }
 
 const ws = new WebSocket(await socketUrl());
@@ -171,8 +194,6 @@ const size = await evaluate(`innerWidth + 'x' + innerHeight + (matchMedia('(poin
 const wanted = WINDOW + (TOUCH ? ' touch' : '');
 if (size !== wanted || !(await evaluate(`!!document.querySelector('[data-action=explore]')`))) {
   console.log([size === wanted ? 'the game did not start' : `the page is ${size}, not ${wanted}`, ...problems].join(String.fromCharCode(10)));
-  chrome.kill();
-  server.close();
   process.exit(1);
 }
 await click('[data-action=explore]');
@@ -368,9 +389,6 @@ if (!(charted >= stops.length)) problems.push(`"${journal}" after ${stops.length
 ws.close();
 chrome.kill();
 server.close();
-try {
-  rmSync(PROFILE, { recursive: true, force: true });
-} catch {}
 if (problems.length) {
   console.log(problems.join('\n'));
   process.exit(1);
