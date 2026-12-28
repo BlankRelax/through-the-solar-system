@@ -410,9 +410,6 @@ impl Renderer {
             self.sky.bind(gl);
             self.sky.m4(gl, "u_invViewProj", sky_vp.inverse());
             self.sky.m3(gl, "u_toGalactic", Mat3::from_cols(to_gal(DVec3::X), to_gal(DVec3::Y), to_gal(DVec3::Z)));
-            // The map is very dark (the band itself is a few percent grey),
-            // so it is brightened to read as a backdrop behind the stars.
-            self.sky.f1(gl, "u_intensity", 2.5);
             gl.active_texture(GL::TEXTURE0);
             gl.bind_texture(GL::TEXTURE_2D, Some(t));
             gl.bind_vertex_array(Some(&self.empty));

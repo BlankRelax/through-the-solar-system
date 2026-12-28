@@ -6,7 +6,14 @@ They are based on NASA mission data (and, for Earth, NASA's Blue Marble and Blac
 
 They were downloaded at 2048 × 1024 and re-encoded as WebP; the Venus, Uranus, Neptune and Milky Way
 maps, which carry little fine detail, were reduced to 1024 × 512, and the Earth cloud map was
-converted to greyscale. No other changes were made.
+converted to greyscale.
+
+The Milky Way map is so dark (the band itself is a few percent grey) that its first, lossy encoding
+left it in visible 8-pixel blocks, which the game, drawing it brightened as a backdrop, magnified. It
+has since been reworked from that encoding: its diffuse glow (what a 7-pixel median filter leaves)
+smoothed with a Gaussian blur of 3 pixels, its stars (the peaks the median removed, 1,941 of them)
+repainted as points of their own colour and brightness where they were, the whole brightened two and
+a half times, so the game no longer has to, and encoded losslessly. No other changes were made.
 
 | File | Source map |
 | --- | --- |
