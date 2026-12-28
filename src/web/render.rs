@@ -544,6 +544,7 @@ impl Renderer {
             self.ring.rgb(gl, "u_color", rings.color);
             self.ring.f1(gl, "u_opacity", rings.opacity);
             self.ring.f1(gl, "u_planetR", r_eq as f32);
+            self.ring.f1(gl, "u_flattening", b.look.shape[1] / b.look.shape[0]);
             self.ring.v3(gl, "u_normal", st.frame.y.as_vec3());
             gl.draw_arrays(GL::TRIANGLE_STRIP, 0, self.annulus.count);
         }

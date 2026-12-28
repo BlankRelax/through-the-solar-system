@@ -13,6 +13,7 @@ uniform float u_opacity;
 uniform vec3 u_sun;
 uniform vec3 u_center;
 uniform float u_planetR;
+uniform float u_flattening;  // the planet's polar radius over its equatorial one
 uniform vec3 u_normal;
 uniform float u_logF;
 
@@ -42,8 +43,17 @@ void main() {
   // rings; the unlit face glows only where the rings are thin.
   float lit = 0.3 + 0.7 * pow(abs(sunSide), 0.3);
   if (sunSide * viewSide < 0.0) lit *= 0.6 * (1.0 - c.a * 0.55);  // the unlit face
+  // The planet's shadow is the flattened planet's: Saturn is a tenth
+  // shorter pole to pole than across, and a sphere's shadow reached 8%
+  // further along the rings when the Sun stood 27° over them, at a
+  // solstice, and was 8% too wide. Space is stretched along the pole
+  // until the spheroid is a sphere, which carries rays to rays and the
+  // ring plane to itself, and the sphere's test is made there; the
+  // fragment's offset from the centre lies in that plane, so it is
+  // unchanged, and only the ray's direction stretches.
   vec3 oc = u_center - v_world;
-  float s = dot(oc, L);
-  if (s > 0.0) lit *= mix(0.05, 1.0, smoothstep(u_planetR * 0.97, u_planetR * 1.02, length(oc - L * s)));
+  vec3 Ls = normalize(L + u_normal * (dot(L, u_normal) * (1.0 / u_flattening - 1.0)));
+  float s = dot(oc, Ls);
+  if (s > 0.0) lit *= mix(0.05, 1.0, smoothstep(u_planetR * 0.97, u_planetR * 1.02, length(oc - Ls * s)));
   o_color = vec4(c.rgb * lit * 1.15, c.a * u_opacity);
 }
