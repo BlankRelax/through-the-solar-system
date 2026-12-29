@@ -152,13 +152,6 @@ pub struct Renderer {
     anisotropy: f32,
 }
 
-thread_local! {
-    /// A JavaScript function that ignores its argument, made once for the
-    /// page and never freed: the rejection handler for every map's
-    /// `decode()`, which may settle after the game that asked has gone.
-    static IGNORE: JsValue = Closure::<dyn FnMut(JsValue)>::new(|_| {}).into_js_value();
-}
-
 /// The error when a GL object cannot be created, usually because the context
 /// has just been lost.
 const NO_GL: &str = "cannot create WebGL objects";
@@ -296,12 +289,20 @@ impl Renderer {
             let Ok(img) = HtmlImageElement::new() else { continue };
             let pending = self.pending.clone();
             let loaded = img.clone();
-            // Frees itself once it has run, instead of leaking.
-            let decoded = Closure::once_into_js(move |_: JsValue| pending.borrow_mut().push((name, loaded)));
+            // One closure settles the decode either way, and frees itself as
+            // it runs: a one-shot closure is freed only by being called, so
+            // with a rejection handler of its own, a map that could not be
+            // fetched or decoded left its closure, its image and its hold on
+            // the pending list behind. Such a map is simply never uploaded
+            // (a broken image has no width), and the body keeps its
+            // procedural surface.
+            let settled = Closure::once_into_js(move |_: JsValue| {
+                if loaded.natural_width() > 0 {
+                    pending.borrow_mut().push((name, loaded));
+                }
+            });
             img.set_src(&url_for(name));
-            // A map that cannot be fetched or decoded is simply never
-            // uploaded, and the body keeps its procedural surface.
-            IGNORE.with(|ignore| then(&img.decode(), &decoded, ignore));
+            then(&img.decode(), &settled, &settled);
         }
     }
 
