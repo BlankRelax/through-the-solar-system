@@ -2,8 +2,9 @@
 // labels keeps keyboard focus in the game, flies to a series of objects,
 // checking that each trip arrives and is charted (and that the notice on
 // arrival says so), that the readout puts you at the object's distance
-// from the Sun and that every label shown is whole, apart from the others
-// and off the readout, controls, panel and notice, and saves a screenshot
+// from the Sun, that every label shown is whole, apart from the others
+// and off the readout, controls, panel and notice, and that the notice
+// itself lies clear of the readout and the panel, and saves a screenshot
 // of each to .check/; then loses the WebGL context and checks that the
 // game comes back. Fails on any console error, page exception or WebGL
 // error.
@@ -236,7 +237,9 @@ if (!focused) {
 // its longest line. And the control bar must be clear of an open panel or
 // wholly under it, as a phone's bottom sheet has it by design, never cut
 // across: on a phone held sideways, where the bar wraps into two rows, the
-// panel lay over the top row.
+// panel lay over the top row. And a notice that is up must lie clear of the
+// readout and of an open panel: on a phone held sideways the arrival notice,
+// wider than the room beside the panel, ran 60 px under the panel's text.
 const labelProblems = (where) => evaluate(`(() => {
   const o = document.querySelector('.tss').getBoundingClientRect();
   const rect = (e) => { const r = e.getBoundingClientRect(); return [r.left - o.left, r.top - o.top, r.right - o.left, r.bottom - o.top]; };
@@ -251,6 +254,11 @@ const labelProblems = (where) => evaluate(`(() => {
     const p = rect(panel);
     if (meet(hud, p)) problems.push('the readout lies under the panel');
     if (meet(p, bar) && !within(bar, p)) problems.push('the panel cuts across the controls');
+  }
+  for (const toast of document.querySelectorAll('.tss-toast.is-on')) {
+    const t = rect(toast);
+    if (meet(t, hud)) problems.push('the notice lies over the readout');
+    for (const panel of document.querySelectorAll('.tss-panel:not([hidden])')) if (meet(t, rect(panel))) problems.push('the notice lies over the panel');
   }
   for (const [k, a] of labels.entries()) {
     if (a.r[0] < -1 || a.r[1] < -1 || a.r[2] > o.width + 1 || a.r[3] > o.height + 1) problems.push(a.name + ' runs off the edge');
