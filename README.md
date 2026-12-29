@@ -11,7 +11,7 @@ Written in Rust, compiled to WebAssembly, drawn with WebGL2.
   or on [hassaanmirza.co.uk/solar-system](https://hassaanmirza.co.uk/solar-system)
 - **Offline:** download `through-the-solar-system.html` from the
   [latest release](https://github.com/BlankRelax/through-the-solar-system/releases/latest) and open
-  it in any modern browser. It is one self-contained file (about 3.9 MB) with the game, its
+  it in any modern browser. It is one self-contained file (about 3.7 MB) with the game, its
   textures and styles inside, and needs no server or internet connection.
 
 ## What is in it
@@ -97,7 +97,9 @@ Chrome or Edge itself; `CHROME=/path/to/chrome` points it at one it does not fin
 Serve `dist/` with any static web server (for example `python -m http.server -d dist`); opening
 `dist/index.html` straight from disk does not work, because browsers will not load WebAssembly
 modules from `file://` addresses. `dist-single/through-the-solar-system.html` has everything inlined
-and does open from disk.
+and does open from disk. The module is built without the names of its functions, which a debugger
+shows in a stack trace and a player never sees; `KEEP_NAMES=1 node scripts/build.mjs` keeps them, at
+a quarter again the size.
 
 Every push to `main` is built, tested, checked in headless Chrome and published to GitHub Pages
 (`.github/workflows/build.yml`); pushing a `v*` tag also attaches the single-file build to a

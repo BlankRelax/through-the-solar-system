@@ -12,6 +12,8 @@
 //
 // Needs: Rust with the wasm32-unknown-unknown target, and wasm-bindgen-cli at
 // the exact version pinned in Cargo.toml (cargo install wasm-bindgen-cli --version <v>).
+// KEEP_NAMES=1 keeps the module's `name` section, the names of its functions,
+// which the browser shows in a stack trace under a panic.
 
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -31,6 +33,11 @@ rmSync(DIST, { recursive: true, force: true });
 run('wasm-bindgen', [
   '--target', 'web',
   '--no-typescript',
+  // The `name` section, the functions' names for a debugger, was a fifth of
+  // the module (117 KB of 556) and did nothing for a player: a panic still
+  // says its file and line. The `producers` section names the compilers, for
+  // nobody.
+  ...(process.env.KEEP_NAMES ? [] : ['--remove-name-section', '--remove-producers-section']),
   '--out-dir', join(DIST, 'pkg'),
   join(ROOT, 'target', 'wasm32-unknown-unknown', 'release', `${NAME}.wasm`),
 ]);
