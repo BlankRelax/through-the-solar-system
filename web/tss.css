@@ -441,15 +441,17 @@
 
 .tss .tss-toast {
   position: absolute;
-  /* The game sets both (Ui::place_toast): the top centre unless that would
-     cover the readout or an open panel, then beside or below the readout. */
+  /* The game sets all three (Ui::place_toast): the top centre unless that
+     would cover the readout or an open panel, then beside or below the
+     readout, and --tss-toast-max to the room left of a panel open beside it,
+     so that a notice wider than the room wraps short of the panel. */
   left: var(--tss-toast-left, 50%);
   top: var(--tss-toast-top, 12px);
   translate: -50% -8px;
   /* Sized to its text, like the control bar: placed with left: 50%, it
      would otherwise be held to half the game's width, three lines on a phone. */
   width: max-content;
-  max-width: min(520px, calc(100% - 24px));
+  max-width: min(520px, calc(100% - 24px), var(--tss-toast-max, 100%));
   padding: 8px 14px;
   border: 1px solid var(--tss-line);
   border-radius: 999px;
