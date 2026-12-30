@@ -189,7 +189,9 @@ impl Renderer {
         let ann = mesh::annulus(256);
         let annulus = Mesh { vao: gl::vertex_array(&gl, &ann, &[(0, 3)], None).ok_or(NO_GL)?, count: ann.len() as i32 / 3 };
         let empty = gl.create_vertex_array().ok_or(NO_GL)?;
-        let star_points = points(&gl, &mesh::stars(9_000), &[(0, 3), (1, 1), (2, 3)])?;
+        // The background stars, and the real ones of the Milky Way map, drawn
+        // as points rather than painted in the map (see `mesh::milky_way_stars`).
+        let star_points = points(&gl, &[mesh::stars(9_000), mesh::milky_way_stars()].concat(), &[(0, 3), (1, 1), (2, 3)])?;
         let belt_layout = [(0, 4), (1, 2), (2, 3)];
         let inner = points(&gl, &belts::inner_belts(), &belt_layout)?;
         let outer = points(&gl, &belts::outer_belts(), &belt_layout)?;

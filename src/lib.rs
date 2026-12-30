@@ -11,6 +11,7 @@ pub mod camera;
 pub mod catalog;
 pub mod format;
 pub mod mesh;
+pub mod milky_way_stars;
 pub mod sim;
 
 #[cfg(target_arch = "wasm32")]

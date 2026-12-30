@@ -13,7 +13,18 @@ left it in visible 8-pixel blocks, which the game, drawing it brightened as a ba
 has since been reworked from that encoding: its diffuse glow (what a 7-pixel median filter leaves)
 smoothed with a Gaussian blur of 3 pixels, its stars (the peaks the median removed, 1,941 of them)
 repainted as points of their own colour and brightness where they were, the whole brightened two and
-a half times, so the game no longer has to, and encoded losslessly. No other changes were made.
+a half times, so the game no longer has to, and encoded losslessly.
+
+The stars have since been taken out of the map altogether, and the game draws them as points instead
+(`src/milky_way_stars.rs`, listed brightest first; `mesh::milky_way_stars` reads it): painted into an
+equirectangular map, a star is a texel, which the backdrop shows as a blurred blob eight pixels across
+on a screen 1,280 pixels wide and, toward the galactic poles, where a texel narrows as the map's
+columns converge, draws out into a streak. Every texel standing more than 3 levels (of 255) above the
+7-pixel median of its surroundings was set to that median, which leaves the glow alone, and the local
+peaks among those texels, 1,770 of them, were recorded by the galactic longitude and latitude of the
+texel's centre (0.35° across) and their colour above the glow. They are real stars — the map is a
+photograph of the sky — and Sirius, Canopus, Arcturus and the rest of the brightest are within a texel
+of their catalogued places, which the tests check. No other changes were made.
 
 | File | Source map |
 | --- | --- |
