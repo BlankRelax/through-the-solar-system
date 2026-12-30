@@ -2,6 +2,7 @@
 
 use crate::astro;
 use crate::belts::Rng;
+use crate::milky_way_stars::MILKY_WAY_STARS;
 use glam::DVec3;
 use std::f64::consts::{PI, TAU};
 
@@ -81,6 +82,29 @@ pub fn stars(count: usize) -> Vec<f32> {
     out
 }
 
+/// The stars of the Milky Way map (`MILKY_WAY_STARS`), in the layout of
+/// `stars`. Painted into the map, a star was a texel, which the backdrop
+/// showed as a blurred blob eight pixels across on a 1,280-pixel screen and,
+/// toward the galactic poles, where a texel narrows as the map's columns
+/// converge, drew out into a streak; drawn as points among the background
+/// stars they stay round.
+/// Their brightness follows the map's: its brightest (Ankaa, Arcturus and
+/// Sirius saturate it) are drawn with twice the weight of the brightest
+/// background star, its faintest like the faintest.
+pub fn milky_way_stars() -> Vec<f32> {
+    let mut out = Vec::with_capacity(MILKY_WAY_STARS.len() * 7);
+    for star in &MILKY_WAY_STARS {
+        let (l, b) = ((f64::from(star.lon) / 100.0).to_radians(), (f64::from(star.lat) / 100.0).to_radians());
+        let gal = DVec3::new(b.cos() * l.cos(), b.cos() * l.sin(), b.sin());
+        let dir = astro::ecl_to_render(astro::equatorial_to_ecliptic(astro::galactic_to_equatorial(gal)));
+        let peak = f64::from(star.rgb.into_iter().max().unwrap_or(1).max(1));
+        let bright = 2.0 * (peak / 255.0).sqrt();
+        let [r, g, bl] = star.rgb.map(|c| (f64::from(c) / peak) as f32);
+        out.extend([dir.x as f32, dir.y as f32, dir.z as f32, bright as f32, r, g, bl]);
+    }
+    out
+}
+
 /// The heliosphere's boundaries as a sphere mesh stretched into a comet
 /// shape: `nose_au` toward the interstellar wind, much longer down the tail.
 /// Positions are already in display space; floats per vertex: position,
@@ -137,5 +161,64 @@ mod tests {
         let k = (2 * 9 + 6) * 5;
         assert!((v[k + 2] + 1.0).abs() < 1e-6);
         assert!(idx.iter().all(|&i| (i as usize) < v.len() / 5));
+    }
+
+    #[test]
+    fn the_milky_way_stars_are_the_real_ones() {
+        // The map is a photograph of the sky, so its stars are real ones: the
+        // brightest of the night sky, at their galactic coordinates (SIMBAD,
+        // J2000), each lie within a texel of the map (0.35°) of one of its
+        // thirty brightest stars. The table is read out in the frame the
+        // background stars use, with a unit direction, the map's brightness
+        // and a colour whose strongest channel is full.
+        let named = [
+            ("Sirius", 227.23, -8.89),
+            ("Canopus", 261.21, -25.29),
+            ("Arcturus", 15.05, 69.11),
+            ("Vega", 67.45, 19.24),
+            ("Capella", 162.59, 4.57),
+            ("Rigel", 209.24, -25.25),
+            ("Procyon", 213.70, 13.02),
+            ("Achernar", 290.84, -58.79),
+            ("Betelgeuse", 199.79, -8.96),
+            ("Altair", 47.74, -8.91),
+            ("Alpha Centauri", 315.73, -0.68),
+            ("Fomalhaut", 20.49, -64.91),
+        ];
+        let gal = |l: f64, b: f64| {
+            let (l, b) = (l.to_radians(), b.to_radians());
+            DVec3::new(b.cos() * l.cos(), b.cos() * l.sin(), b.sin())
+        };
+        let stars = milky_way_stars();
+        assert_eq!(stars.len(), MILKY_WAY_STARS.len() * 7);
+        let mut last_weight = f32::MAX;
+        for (star, row) in MILKY_WAY_STARS.iter().zip(stars.chunks(7)) {
+            let dir = DVec3::new(f64::from(row[0]), f64::from(row[1]), f64::from(row[2]));
+            assert!((dir.length() - 1.0).abs() < 1e-6);
+            assert!(row[3] > 0.0 && row[3] <= 2.0, "{star:?}: weight {}", row[3]);
+            assert!((row[4..7].iter().fold(0f32, |m, &c| m.max(c)) - 1.0).abs() < 1e-6, "{star:?}");
+            // And it is where the table says, in the frame the sky is drawn in.
+            let expected = astro::ecl_to_render(astro::equatorial_to_ecliptic(astro::galactic_to_equatorial(gal(
+                f64::from(star.lon) / 100.0,
+                f64::from(star.lat) / 100.0,
+            ))));
+            assert!((dir - expected).length() < 1e-6, "{star:?}");
+            assert!(row[3] <= last_weight, "{star:?} is listed after a fainter star");
+            last_weight = row[3];
+        }
+        for (name, l, b) in named {
+            let here = gal(l, b);
+            let (rank, off) = MILKY_WAY_STARS
+                .iter()
+                .take(30)
+                .enumerate()
+                .map(|(k, s)| (k, here.angle_between(gal(f64::from(s.lon) / 100.0, f64::from(s.lat) / 100.0)).to_degrees()))
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .unwrap();
+            assert!(off < 0.35, "{name} is {off:.2}° from the nearest of the thirty brightest (number {rank})");
+        }
+        // Most of them lie along the band of the Milky Way.
+        let near_plane = MILKY_WAY_STARS.iter().filter(|s| s.lat.abs() < 2_000).count();
+        assert!(near_plane * 2 > MILKY_WAY_STARS.len(), "{near_plane} of {} within 20° of the plane", MILKY_WAY_STARS.len());
     }
 }

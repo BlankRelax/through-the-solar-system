@@ -1,6 +1,9 @@
 // The Milky Way, sampled in galactic coordinates so it lies where it
 // really does on the sky. The map is already as bright as the backdrop
-// should be (see TEXTURES.md), so its colours are drawn as they are.
+// should be (see TEXTURES.md), so its colours are drawn as they are. It
+// holds the diffuse glow alone: its stars are drawn as points with the
+// background stars (mesh::milky_way_stars), since a texel is a blurred
+// blob here, and a streak toward the poles of the map.
 
 in vec2 v_ndc;
 

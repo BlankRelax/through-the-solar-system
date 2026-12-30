@@ -38,7 +38,7 @@ Written in Rust, compiled to WebAssembly, drawn with WebGL2.
   Iapetus's dark face and ridge, Pluto's heart, Charon's red pole and more); Earth's night lights, clouds and ocean glint; ring
   shadows on Saturn and Saturn's shadow on its rings; eclipses cast by moons, and the copper glow
   of the Moon in Earth's shadow; atmospheres seen edge-on; the tails of Halley and 3I/ATLAS when they near the Sun; the Milky Way in its true place
-  on the sky.
+  on the sky, and 1,770 of its stars, Sirius and Canopus among them, as points where they really are.
 - **A journal**: fly close to an object (or arrive at a region) to chart it; progress is kept in
   the browser.
 
@@ -139,6 +139,7 @@ src/
   sim.rs        where everything is, and which way it faces, at a moment
   belts.rs      the asteroid belt, Trojans, Kuiper belt, scattered disc and Oort cloud particles
   mesh.rs       spheres, ring strips, the background stars, the heliosphere shells
+  milky_way_stars.rs  the stars of the Milky Way map, drawn as points
   camera.rs     the point of view, and what a click lands on
   format.rs     numbers and light-travel times for the readouts
   web/          the browser side (WebAssembly only)

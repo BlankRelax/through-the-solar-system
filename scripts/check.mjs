@@ -1,5 +1,6 @@
 // Opens the built game (dist/) in headless Chrome, checks that hiding the
-// labels keeps keyboard focus in the game, flies to a series of objects,
+// labels keeps keyboard focus in the game, that the time controls and the
+// flight keys do what the help card says, flies to a series of objects,
 // checking that each trip arrives and is charted (and that the notice on
 // arrival says so), that the readout puts you at the object's distance
 // from the Sun, that every label shown is whole, apart from the others
@@ -203,8 +204,9 @@ await shot('01-overview');
 
 // Hiding the labels (L) while one has keyboard focus must leave the focus in
 // the game, not on the page body, so that L brings the labels back.
+// A key that types a character carries it as text; Home and the like do not.
 const press = async (key, code, keyCode) => {
-  await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, text: key, windowsVirtualKeyCode: keyCode });
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, ...(key.length === 1 ? { text: key } : {}), windowsVirtualKeyCode: keyCode });
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode });
 };
 const focused = await evaluate(`(() => {
@@ -268,6 +270,52 @@ const labelProblems = (where) => evaluate(`(() => {
   return problems;
 })()`).then((list) => problems.push(...list.map((p) => `labels at ${where}: ${p}`)));
 await labelProblems('the overview');
+
+// The time controls and the flight keys, as the help card gives them. Space
+// stops the clock and starts it again; . and , change its pace and change it
+// back; B runs it backwards; T brings it back to the present; W, held, flies
+// the camera on (toward the Sun, from the overview), and Home brings the
+// overview back. The readout is written ten times a second, so each is read
+// after a moment.
+const text = (sel) => evaluate(`document.querySelector(${JSON.stringify(sel)}).textContent`);
+const clock = async () => Date.parse((await text('.tss-date')).replace(',', ''));
+const hold = async (key, code, keyCode, ms) => {
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, text: key, windowsVirtualKeyCode: keyCode });
+  await sleep(ms);
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode });
+};
+await press(' ', 'Space', 32);
+await sleep(600);
+const [stopped, stoppedAt] = [await text('.tss-warp'), await clock()];
+await sleep(1500);
+if (stopped !== 'Time paused' || (await clock()) !== stoppedAt) problems.push(`controls: Space did not stop the clock ("${stopped}")`);
+await press(' ', 'Space', 32);
+await sleep(1500);
+if (!((await clock()) > stoppedAt)) problems.push('controls: Space did not start the clock again');
+await press('.', 'Period', 190);
+await sleep(600);
+const faster = await text('.tss-warp');
+await press(',', 'Comma', 188);
+await sleep(600);
+const back = await text('.tss-warp');
+if (faster !== '6 hours per second' || back !== '1 hour per second') problems.push(`controls: . and , gave "${faster}" then "${back}"`);
+await press('b', 'KeyB', 66);
+await sleep(600);
+const [reversed, turnedAt] = [await text('.tss-warp'), await clock()];
+await sleep(1500);
+if (!reversed.endsWith('backwards') || !((await clock()) < turnedAt)) problems.push(`controls: B did not run time backwards ("${reversed}")`);
+await press('b', 'KeyB', 66);
+await press('t', 'KeyT', 84);
+await sleep(300);
+const [present, now] = [await clock(), await evaluate('Date.now()')];
+if (Math.abs(present - now) > 3_600_000) problems.push(`controls: T did not bring the clock back to the present (${await text('.tss-date')})`);
+const standing = await text('.tss-where');
+await hold('w', 'KeyW', 87, 1200);
+await sleep(600);
+if ((await text('.tss-where')) === standing) problems.push(`controls: holding W did not move the camera (${standing})`);
+await press('Home', 'Home', 36);
+for (let t = 0; t < 60 && !(await text('.tss-near')).startsWith('Overview'); t++) await sleep(250);
+if (!(await text('.tss-near')).startsWith('Overview')) problems.push(`controls: Home did not bring the overview back: ${await text('.tss-near')}`);
 
 const ids = process.argv.slice(2);
 const stops = ids.length ? ids : ['sun', 'earth', 'moon', 'mars', 'jupiter', 'io', 'saturn', 'titan', 'uranus', 'neptune', 'pluto', 'asteroid-belt', 'kuiper-belt', 'heliosphere', 'oort-cloud'];

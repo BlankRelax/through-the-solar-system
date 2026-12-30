@@ -2373,11 +2373,12 @@ mod tests {
 
     #[test]
     fn the_readme_counts_what_the_game_holds() {
-        // The README's "47 objects" and "some 57,000 asteroids, Trojans,
-        // Kuiper belt objects and Oort cloud comets" are typed by hand, and
-        // the first moves on each time an object joins the catalogue, as
-        // Iapetus, Quaoar, Gonggong and Orcus did; read back from the
-        // catalogue and the swarms, they cannot fall behind.
+        // The README's "47 objects", "some 57,000 asteroids, Trojans,
+        // Kuiper belt objects and Oort cloud comets" and "1,770 of its
+        // stars" are typed by hand, and the first moves on each time an
+        // object joins the catalogue, as Iapetus, Quaoar, Gonggong and Orcus
+        // did; read back from the catalogue, the swarms and the star table,
+        // they cannot fall behind.
         use crate::belts::{inner_belts, oort_cloud, outer_belts, STRIDE};
         let readme = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("README.md")).unwrap();
         // The number (with its thousands separators) that ends just before `marker`.
@@ -2390,6 +2391,7 @@ mod tests {
         let particles = (inner_belts().len() + outer_belts().len() + oort_cloud().len()) / STRIDE;
         let swarms = count(" asteroids, Trojans");
         assert!(swarms.abs_diff(particles) <= 1_000, "the README says some {swarms} swarm particles; the belts hold {particles}");
+        assert_eq!(count(" of its stars"), crate::milky_way_stars::MILKY_WAY_STARS.len(), "the README's count of the Milky Way's stars");
     }
 
     /// A quantity as a panel figure gives it: the first number in the text
