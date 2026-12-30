@@ -5,6 +5,7 @@
 //! the catalogue is set with `textContent`, never parsed as HTML.
 
 use crate::catalog::{Body, Kind, BODIES};
+use std::cell::Cell;
 use wasm_bindgen::JsCast;
 use web_sys::{Document, Element, FocusOptions, HtmlCanvasElement, HtmlElement};
 
@@ -105,6 +106,15 @@ const TEMPLATE: &str = r#"
 
 /// Added to the panel's kind line once its object is in the journal.
 const IN_JOURNAL: &str = " · in your journal";
+
+thread_local! {
+    /// How many games this page has made. Each numbers the ids of its two
+    /// headings, which name its title card and its panel (aria-labelledby):
+    /// with one id for every game, two games on a page, which `start`
+    /// allows, both named their panels after the first game's heading.
+    static GAMES_MADE: Cell<u32> = const { Cell::new(0) };
+}
+
 /// Where the notice sits when nothing is in its way: this far from the top,
 /// centred (the stylesheet's defaults for `--tss-toast-top` and
 /// `--tss-toast-left`), and this clear of the readout, a panel and the edges.
@@ -148,6 +158,8 @@ pub struct Ui {
     fullscreen: HtmlElement,
     panel: HtmlElement,
     panel_scroll: HtmlElement,
+    /// The id of the panel's heading, which names the panel; this game's own.
+    panel_title: String,
     live: Option<HtmlElement>,
     toast: HtmlElement,
     toast_until: f64,
@@ -198,7 +210,11 @@ impl Ui {
     pub fn new(doc: &Document, root: HtmlElement) -> Ui {
         root.class_list().add_1("tss").ok();
         root.set_tab_index(0);
-        root.set_inner_html(TEMPLATE);
+        let game = GAMES_MADE.with(|made| {
+            made.set(made.get() + 1);
+            made.get()
+        });
+        root.set_inner_html(&TEMPLATE.replace("tss-intro-title", &format!("tss-{game}-intro-title")));
         let canvas: HtmlCanvasElement = find(&root, ".tss-canvas").unchecked_into();
         let layer = find(&root, ".tss-labels");
         let labels = BODIES
@@ -270,6 +286,7 @@ impl Ui {
             fullscreen,
             panel: find(&root, ".tss-panel"),
             panel_scroll: find(&root, ".tss-panel-scroll"),
+            panel_title: format!("tss-{game}-panel-title"),
             live: None,
             toast: find(&root, ".tss-toast"),
             toast_until: 0.0,
@@ -545,7 +562,7 @@ impl Ui {
         let kind_line = if visited { format!("{kind_line}{IN_JOURNAL}") } else { kind_line };
         add(&head, &el("p", "tss-kind", Some(&kind_line)));
         let h = el("h2", "", Some(b.name));
-        h.set_id("tss-panel-title");
+        h.set_id(&self.panel_title);
         add(&head, &h);
         let close = el("button", "tss-close", Some("×"));
         close.set_attribute("type", "button").ok();
@@ -611,7 +628,7 @@ impl Ui {
         add(scroll, &missions);
 
         self.panel.set_hidden(false);
-        self.panel.set_attribute("aria-labelledby", "tss-panel-title").ok();
+        self.panel.set_attribute("aria-labelledby", &self.panel_title).ok();
         self.panel_scroll.set_scroll_top(0);
         self.mark_selected_label(Some(i));
         self.changed = true;
