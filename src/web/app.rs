@@ -912,9 +912,13 @@ impl App {
         if self.selected != Some(subject) {
             self.act(Action::Select(subject));
         }
+        // Mid-sentence, the Sun and the Moon lose their capital: the "The"
+        // of their names is the article, as the panel's "Moon of Earth" and
+        // its "In Earth's shadow" take it.
+        let name = b.name.strip_prefix("The ").map_or_else(|| b.name.to_string(), |rest| format!("the {rest}"));
         self.arrived = Some(match b.kind {
             Kind::Region => format!("Arrived: {}", b.name),
-            _ => format!("Arrived at {}", b.name),
+            _ => format!("Arrived at {name}"),
         });
     }
 

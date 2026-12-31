@@ -1087,4 +1087,53 @@ mod tests {
             assert!(sim.states[c].frame.x.dot(-to_charon) > 0.999);
         }
     }
+
+    #[test]
+    fn ringed_worlds_are_approached_from_the_lit_face_of_their_rings() {
+        // The arrival view of a ringed world looks at the face of its rings
+        // the Sun lights, standing at least 19° over the ring plane, so
+        // the rings are never a line seen edge-on nor a dim sheet seen from
+        // their dark face. Which face that is changes at every ring-plane
+        // crossing: the Sun crossed to the south face of Saturn's rings in
+        // May 2025, and crosses twice an orbit, seventeen times over the
+        // game's dates; Jupiter's forty-two times.
+        let mut crossings = [0; 6];
+        let mut last = [0.0f64; 6];
+        let ringed: Vec<(usize, &Body)> = BODIES.iter().enumerate().filter(|(_, b)| b.look.rings.is_some()).collect();
+        assert_eq!(ringed.len(), 6);
+        for month in 0..=250 * 12 {
+            let sim = Sim::new(FIRST_DAY + f64::from(month) * astro::DAYS_PER_YEAR / 12.0);
+            for (k, &(i, b)) in ringed.iter().enumerate() {
+                let pole = sim.states[i].frame.y;
+                // The Sun's height over the ring plane, as a share of the distance.
+                let sun = -sim.states[i].pos.normalize().dot(pole);
+                let (target, offset) = sim.vantage(i);
+                assert_eq!(target, i, "{}", b.id);
+                let view = offset.normalize().dot(pole).asin().to_degrees();
+                let (y, m, _, _, _) = astro::civil_from_days(sim.days);
+                assert!(
+                    view.signum() == sun.signum(),
+                    "{} in {y}-{m:02}: the view stands {view:.1}° over the rings, the Sun {:.1}°",
+                    b.id,
+                    sun.asin().to_degrees()
+                );
+                assert!(view.abs() > 19.0, "{} in {y}-{m:02}: the view stands only {view:.1}° over the rings", b.id);
+                crossings[k] += usize::from(month > 0 && last[k].signum() != sun.signum());
+                last[k] = sun;
+            }
+        }
+        for (k, (i, b)) in ringed.iter().enumerate() {
+            let expected = match b.id {
+                "saturn" => Some(17),
+                "jupiter" => Some(42),
+                _ => None,
+            };
+            assert!(
+                expected.is_none_or(|n| n == crossings[k]) && crossings[k] >= 2,
+                "{}: {} ring-plane crossings",
+                BODIES[*i].id,
+                crossings[k]
+            );
+        }
+    }
 }

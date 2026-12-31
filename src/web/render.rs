@@ -577,8 +577,14 @@ impl Renderer {
             self.halo.v3(gl, "u_center", rel(st.pos));
             self.halo.v3(gl, "u_sun", rel(s.sim.light_source(i)));
             self.halo.m3(gl, "u_basis", basis(st));
-            self.halo.v3(gl, "u_scale", Vec3::splat(shell));
-            self.halo.f1(gl, "u_radius", st.radius as f32);
+            // The shell is the planet's own spheroid, a little larger, and
+            // the shader measures the glow from that spheroid: a sphere of
+            // the equatorial radius stood a tenth of Saturn's radius off
+            // its poles, with black between.
+            self.halo.v3(gl, "u_scale", Vec3::from(b.look.shape) * shell);
+            self.halo.v3(gl, "u_normal", st.frame.y.as_vec3());
+            self.halo.f1(gl, "u_flattening", b.look.shape[1] / b.look.shape[0]);
+            self.halo.f1(gl, "u_radius", (st.radius * f64::from(b.look.shape[0])) as f32);
             self.halo.f1(gl, "u_thick", thick as f32);
             self.halo.f4(gl, "u_atmo", atmo);
             gl.draw_elements_with_i32(GL::TRIANGLES, self.sphere_lo.count, GL::UNSIGNED_SHORT, 0);
