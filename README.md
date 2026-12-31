@@ -159,9 +159,10 @@ face Earth, Mars, Jupiter and Saturn turn to the Sun on those dates, the times o
 at eclipses, that the Moon's shadow falls on Earth at the solar eclipses of 2024–2026 and at no
 other time, the dates of Halley's Comet's 1835, 1910 and 1986 perihelia, the current distances of
 Eris, Sedna, Makemake and Haumea, where JPL Horizons put the other moons in 1850, 2000 and 2026,
-where it puts the asteroids and trans-Neptunian objects in 1800, 2000, 2026 and 2050, and that the
+where it puts the asteroids and trans-Neptunian objects in 1800, 2000, 2026 and 2050, that the
 figures in the panels (distances, years, days, tilts, radii, launch dates) agree with the model that
-moves each object.
+moves each object, and that a ringed world is approached from the face of its rings the Sun lights,
+whichever that is after each ring-plane crossing.
 
 ### Adding or correcting an annotation
 
