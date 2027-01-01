@@ -113,6 +113,10 @@ fn unsupported(container: &HtmlElement, text: &str) {
 /// Keys (`KeyboardEvent.key`) the game uses whose default, scrolling the
 /// page or opening the browser's quick find, is suppressed.
 const GAME_KEYS: [&str; 8] = [" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "/", "?"];
+/// Keys (`KeyboardEvent.key`) that scroll a card (the help, the journal,
+/// the title card) while the keyboard focus is in it: the browser's own
+/// there, left to it.
+const CARD_KEYS: [&str; 9] = [" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"];
 
 /// Starts the game inside `container`. `options` may set `assets` (the
 /// folder holding the texture maps, default `textures/`) and `textures` (a
@@ -261,6 +265,19 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
             let alt_gr = e.ctrl_key() && e.alt_key();
             let target = e.target().and_then(|t| t.dyn_into::<Element>().ok());
             let on_button = target.as_ref().is_some_and(|t| t.tag_name() == "BUTTON" || t.tag_name() == "A");
+            // With the focus in a card (the help, taller than most screens;
+            // the journal; the title card) the keys that scroll it are the
+            // card's. Taken for the game, the arrows turned the view behind
+            // the card and left the card where it was, Space stopped the
+            // clock and Home flew to the overview. The flight keys rest
+            // there too: W flew on behind the card, through the asteroid
+            // belt and into the journal, unseen. A key let go is still
+            // noted, in case it was held when the card opened; the
+            // shortcuts (Esc, J, H and the rest) work as they did.
+            let in_card = target.as_ref().is_some_and(|t| t.closest(".tss-card").ok().flatten().is_some());
+            if down && in_card && (CARD_KEYS.contains(&key.as_str()) || app::FLIGHT_KEYS.contains(&code.as_str())) {
+                return;
+            }
             // Enter on an object's label flies there, as the help card says;
             // the label's own click would only select it again.
             if down && key == "Enter" {

@@ -29,8 +29,9 @@ const DEFAULT_WARP: usize = 2;
 /// The warp at which the clock keeps pace with the wall clock.
 const REAL_TIME: usize = 0;
 /// The keys held to fly, by position (`KeyboardEvent.code`), so the cluster
-/// is the same whatever the keyboard's layout; see `move_camera`.
-const FLIGHT_KEYS: [&str; 14] = [
+/// is the same whatever the keyboard's layout; see `move_camera`. They rest
+/// while the keyboard focus is in a card (see `start`).
+pub const FLIGHT_KEYS: [&str; 14] = [
     "KeyW",
     "KeyA",
     "KeyS",
