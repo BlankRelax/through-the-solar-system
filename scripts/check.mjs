@@ -290,7 +290,9 @@ await labelProblems('the overview');
 // to the button that opened it, since focus left on a hidden card falls to
 // the page body, where no key reaches the game. J opens the journal with
 // every object listed, and H over it swaps the cards. A click on a label
-// opens the panel, named by its own heading, and Esc closes it.
+// opens the panel, named by its own heading, and Esc closes it: with the
+// focus on a control the focus stays there, and with the focus on one of
+// the panel's own buttons it goes back to the game.
 const hidden = (sel) => evaluate(`document.querySelector(${JSON.stringify(sel)}).hidden`);
 const focusOn = () => evaluate(`(() => {
   const a = document.activeElement;
@@ -357,10 +359,18 @@ await sleep(300);
 const named = await evaluate(`document.getElementById(document.querySelector('.tss-panel').getAttribute('aria-labelledby'))?.textContent ?? ''`);
 if (await hidden('.tss-panel')) problems.push(`panel: a click on the ${selected} label did not open the panel`);
 if (named !== selected) problems.push(`panel: the panel for ${selected} is named "${named}"`);
+// The focus is on the help button, as the last step left it.
 await press('Escape', 'Escape', 27);
 await sleep(300);
 if (!(await hidden('.tss-panel'))) problems.push('panel: Esc did not close the panel');
-if ((await focusOn()) !== 'the game') problems.push(`panel: closing the panel left the focus on ${await focusOn()}`);
+if ((await focusOn()) !== 'button[help]') problems.push(`panel: closing the panel from the help button moved the focus to ${await focusOn()}`);
+await evaluate(`[...document.querySelectorAll('.tss-label')].find((l) => !l.hidden).click()`);
+await sleep(300);
+await evaluate(`document.querySelector('.tss-close').focus()`);
+await press('Escape', 'Escape', 27);
+await sleep(300);
+if (!(await hidden('.tss-panel'))) problems.push('panel: Esc did not close the panel from its close button');
+if ((await focusOn()) !== 'the game') problems.push(`panel: closing the panel from its close button left the focus on ${await focusOn()}`);
 // The steps that follow press keys at the game itself, wherever the focus was left.
 await evaluate(`document.querySelector('.tss').focus()`);
 

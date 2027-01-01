@@ -2,7 +2,7 @@
 //! object, autopilot), the journal and the readouts.
 
 use super::render::{Renderer, Scene};
-use super::ui::{focus_quietly, Ui};
+use super::ui::Ui;
 use crate::astro;
 use crate::camera::{look_rotation, ring_hit, smoothstep, Camera, Hit};
 use crate::catalog::{Kind, Motion, BODIES};
@@ -573,7 +573,6 @@ impl App {
             Action::Close => {
                 self.selected = None;
                 self.ui.hide_panel();
-                focus_quietly(&self.ui.root);
             }
             Action::Pause => {
                 self.paused = !self.paused;
