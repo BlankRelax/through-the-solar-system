@@ -95,6 +95,9 @@ const chrome = spawn(
     ...(process.env.CI || AS_ROOT ? ['--no-sandbox'] : []),
     `--window-size=${WINDOW.replace('x', ',')}`,
     '--hide-scrollbars',
+    // The card's scroll keys move it at once, to be read, rather than over
+    // an animation timed by frames that software rendering draws slowly.
+    '--disable-smooth-scrolling',
     '--no-first-run',
     `--user-data-dir=${PROFILE}`,
     'about:blank',
@@ -300,9 +303,24 @@ const focusOn = () => evaluate(`(() => {
   if (a.classList.contains('tss')) return 'the game';
   return a.tagName.toLowerCase() + (a.dataset.action ? '[' + a.dataset.action + ']' : a.className ? '.' + a.className.split(' ')[0] : '');
 })()`);
+// A key is acted on at the game's next frame, which software rendering
+// can hold back for most of a second: what a key should bring is waited
+// for, up to a few seconds, rather than read after a fixed moment, and
+// what it must not bring is read once two more frames have been drawn
+// and the readout written again.
+const until = async (fn, ms = 5000) => {
+  for (let t = 0; t < ms / 100; t++) {
+    if (await fn()) return true;
+    await sleep(100);
+  }
+  return fn();
+};
+const settled = async () => {
+  await evaluate(`new Promise((done) => { let left = 2; const tick = () => (--left > 0 ? requestAnimationFrame(tick) : done()); requestAnimationFrame(tick); })`);
+  await sleep(300);
+};
 await press('h', 'KeyH', 72);
-await sleep(300);
-if (await hidden('.tss-help')) problems.push('cards: H did not open the help');
+if (!(await until(async () => !(await hidden('.tss-help'))))) problems.push('cards: H did not open the help');
 if ((await focusOn()) !== 'div.tss-card') problems.push(`cards: the help card did not take the focus (it is on ${await focusOn()})`);
 if (!(await evaluate(`['.tss-labels', '.tss-bar', '.tss-panel'].every((s) => document.querySelector(s).inert)`))) problems.push('cards: the game behind the help is not inert');
 // The help card is taller than the page at every size the check runs at;
@@ -310,66 +328,57 @@ if (!(await evaluate(`['.tss-labels', '.tss-bar', '.tss-panel'].every((s) => doc
 const card = () => evaluate(`(({ scrollTop, scrollHeight, clientHeight }) => [scrollTop, scrollHeight - clientHeight])(document.querySelector('.tss-help .tss-card'))`);
 const [, room] = await card();
 await press('ArrowDown', 'ArrowDown', 40);
-await sleep(300);
-if (room > 0 && !((await card())[0] > 0)) problems.push('cards: ArrowDown did not scroll the help card');
+if (room > 0 && !(await until(async () => (await card())[0] > 0))) problems.push('cards: ArrowDown did not scroll the help card');
 await press('End', 'End', 35);
-await sleep(300);
-if (room > 0 && Math.abs((await card())[0] - room) > 1) problems.push(`cards: End left the help card at ${(await card())[0]} of ${room}`);
+if (room > 0 && !(await until(async () => Math.abs((await card())[0] - room) <= 1))) problems.push(`cards: End left the help card at ${(await card())[0]} of ${room}`);
 await press('Home', 'Home', 36);
-await sleep(300);
-if ((await card())[0] !== 0) problems.push(`cards: Home left the help card at ${(await card())[0]}`);
+if (!(await until(async () => (await card())[0] === 0))) problems.push(`cards: Home left the help card at ${(await card())[0]}`);
+await settled();
 if ((await text('.tss-near')).startsWith('Flying')) problems.push('cards: Home flew to the overview from the help card');
 await press(' ', 'Space', 32);
-await sleep(300);
-if (room > 0 && !((await card())[0] > 0)) problems.push('cards: Space did not scroll the help card');
+if (room > 0 && !(await until(async () => (await card())[0] > 0))) problems.push('cards: Space did not scroll the help card');
+await settled();
 if ((await text('.tss-warp')) === 'Time paused') problems.push('cards: Space stopped the clock from the help card');
 const parked = await text('.tss-where');
 await hold('w', 'KeyW', 87, 600);
-await sleep(300);
+await settled();
 if ((await text('.tss-where')) !== parked) problems.push(`cards: W flew the camera from the help card (${parked} to ${await text('.tss-where')})`);
 await press('Escape', 'Escape', 27);
-await sleep(300);
-if (!(await hidden('.tss-help'))) problems.push('cards: Esc did not close the help');
+if (!(await until(() => hidden('.tss-help')))) problems.push('cards: Esc did not close the help');
 if ((await focusOn()) !== 'the game') problems.push(`cards: closing the help left the focus on ${await focusOn()}`);
 if (await evaluate(`document.querySelector('.tss-labels').inert`)) problems.push('cards: the labels stayed inert after the help closed');
 // Opened from its button, the help hands the focus back to the button.
 await evaluate(`document.querySelector('[data-action=help]').focus(); document.querySelector('[data-action=help]').click()`);
-await sleep(300);
+if (!(await until(async () => !(await hidden('.tss-help'))))) problems.push('cards: the help button did not open the help');
 await press('Escape', 'Escape', 27);
-await sleep(300);
+if (!(await until(() => hidden('.tss-help')))) problems.push('cards: Esc did not close the help opened from its button');
 if ((await focusOn()) !== 'button[help]') problems.push(`cards: closing the help opened from its button left the focus on ${await focusOn()}`);
 await press('j', 'KeyJ', 74);
-await sleep(300);
-if (await hidden('.tss-journal')) problems.push('cards: J did not open the journal');
+if (!(await until(async () => !(await hidden('.tss-journal'))))) problems.push('cards: J did not open the journal');
 const [listed, objects] = await evaluate(`[document.querySelectorAll('.tss-journal-list li').length, document.querySelectorAll('.tss-label').length]`);
 if (listed !== objects) problems.push(`cards: the journal lists ${listed} objects of ${objects}`);
 await press('h', 'KeyH', 72);
-await sleep(300);
-if (!(await hidden('.tss-journal')) || (await hidden('.tss-help'))) problems.push('cards: H over the journal did not swap the cards');
+if (!(await until(async () => (await hidden('.tss-journal')) && !(await hidden('.tss-help'))))) problems.push('cards: H over the journal did not swap the cards');
 await press('Escape', 'Escape', 27);
-await sleep(300);
-if (!(await hidden('.tss-help')) || !(await hidden('.tss-journal'))) problems.push('cards: Esc left a card open');
+if (!(await until(async () => (await hidden('.tss-help')) && (await hidden('.tss-journal'))))) problems.push('cards: Esc left a card open');
 if ((await focusOn()) !== 'button[help]') problems.push(`cards: the focus went to ${await focusOn()} after the cards closed`);
 const selected = await evaluate(`(() => {
   const label = [...document.querySelectorAll('.tss-label')].find((l) => !l.hidden);
   label?.click();
   return label?.textContent ?? '';
 })()`);
-await sleep(300);
+if (!(await until(async () => !(await hidden('.tss-panel'))))) problems.push(`panel: a click on the ${selected} label did not open the panel`);
 const named = await evaluate(`document.getElementById(document.querySelector('.tss-panel').getAttribute('aria-labelledby'))?.textContent ?? ''`);
-if (await hidden('.tss-panel')) problems.push(`panel: a click on the ${selected} label did not open the panel`);
 if (named !== selected) problems.push(`panel: the panel for ${selected} is named "${named}"`);
 // The focus is on the help button, as the last step left it.
 await press('Escape', 'Escape', 27);
-await sleep(300);
-if (!(await hidden('.tss-panel'))) problems.push('panel: Esc did not close the panel');
+if (!(await until(() => hidden('.tss-panel')))) problems.push('panel: Esc did not close the panel');
 if ((await focusOn()) !== 'button[help]') problems.push(`panel: closing the panel from the help button moved the focus to ${await focusOn()}`);
 await evaluate(`[...document.querySelectorAll('.tss-label')].find((l) => !l.hidden).click()`);
-await sleep(300);
+if (!(await until(async () => !(await hidden('.tss-panel'))))) problems.push('panel: a second click on a label did not open the panel');
 await evaluate(`document.querySelector('.tss-close').focus()`);
 await press('Escape', 'Escape', 27);
-await sleep(300);
-if (!(await hidden('.tss-panel'))) problems.push('panel: Esc did not close the panel from its close button');
+if (!(await until(() => hidden('.tss-panel')))) problems.push('panel: Esc did not close the panel from its close button');
 if ((await focusOn()) !== 'the game') problems.push(`panel: closing the panel from its close button left the focus on ${await focusOn()}`);
 // The steps that follow press keys at the game itself, wherever the focus was left.
 await evaluate(`document.querySelector('.tss').focus()`);
