@@ -480,7 +480,16 @@ impl Renderer {
                     Kind::Comet => [0.45, 0.85, 1.0, 0.22],
                     _ => [0.8, 0.62, 0.45, 0.17],
                 };
-                if b.kind == Kind::Moon {
+                // A moon's orbit fades as the camera draws away from its
+                // planet, so that from afar the moons' circles do not crowd
+                // the planet's dot. The selected moon's is kept, as a selected
+                // planet's is: it is the one orbit the player asked to see,
+                // and its marker stays too. Faded with the rest, it was
+                // skipped once the fade ran out, while the highlight below
+                // replaced the faded colour until then: a ring 30 px across
+                // about Jupiter's dot went out in a step, two zoom steps out
+                // from the overview with Io selected.
+                if b.kind == Kind::Moon && s.selected != Some(i) {
                     let near = s.sim.view_distance(line.around) * 10.0;
                     let d = (cam.pos - around).length();
                     color[3] *= (1.0 - ((d - near) / (near * 2.0)).clamp(0.0, 1.0)) as f32;

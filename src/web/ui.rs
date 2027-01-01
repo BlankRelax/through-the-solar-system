@@ -656,11 +656,25 @@ impl Ui {
         }
     }
 
+    /// Hides the panel. Closed with the keyboard focus on one of its
+    /// buttons (its ×, or Fly here), the panel would drop the focus to the
+    /// page body, where no key reaches the game, so the game takes it, as
+    /// it does when the focus was outside the game to begin with (a
+    /// browser that does not focus a clicked button); closed by Esc from a
+    /// label or a control, the focus stays where it was, as it does when a
+    /// card closes (`hide_overlay`). It went to the game either way, and a
+    /// keyboard user lost their place in the controls with every panel
+    /// they closed.
     pub fn hide_panel(&mut self) {
+        let active = self.doc.active_element();
+        let keep = active.is_some_and(|a| self.root.contains(Some(a.as_ref())) && !self.panel.contains(Some(a.as_ref())));
         self.panel.set_hidden(true);
         self.live = None;
         self.mark_selected_label(None);
         self.changed = true;
+        if !keep {
+            focus_quietly(&self.root);
+        }
     }
 
     pub fn panel_open(&self) -> bool {

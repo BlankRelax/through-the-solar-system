@@ -1,8 +1,9 @@
 // Opens the built game (dist/) in headless Chrome, checks that hiding the
 // labels keeps keyboard focus in the game, that the help and journal cards
-// and the panel open and close by key with the focus kept, that the time
-// controls and the flight keys do what the help card says, flies to a
-// series of objects,
+// and the panel open and close by key with the focus kept, that the help
+// card scrolls by key while the flight keys rest, that the time controls
+// and the flight keys do what the help card says, flies to a series of
+// objects,
 // checking that each trip arrives and is charted (and that the notice on
 // arrival says so), that the readout puts you at the object's distance
 // from the Sun, that every label shown is whole, apart from the others
@@ -211,6 +212,12 @@ const press = async (key, code, keyCode) => {
   await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, ...(key.length === 1 ? { text: key } : {}), windowsVirtualKeyCode: keyCode });
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode });
 };
+const hold = async (key, code, keyCode, ms) => {
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, text: key, windowsVirtualKeyCode: keyCode });
+  await sleep(ms);
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode });
+};
+const text = (sel) => evaluate(`document.querySelector(${JSON.stringify(sel)}).textContent`);
 const focused = await evaluate(`(() => {
   const label = [...document.querySelectorAll('.tss-label')].find((l) => !l.hidden && !l.classList.contains('is-selected'));
   label?.focus();
@@ -275,11 +282,17 @@ await labelProblems('the overview');
 
 // The cards and the panel, as the help card gives them. H opens the help
 // and makes the labels, controls and panel behind it inert, and the card
-// takes the keyboard focus; Esc closes it and gives the focus back to the
-// game, or to the button that opened it, since focus left on a hidden card
-// falls to the page body, where no key reaches the game. J opens the
-// journal with every object listed, and H over it swaps the cards. A click
-// on a label opens the panel, named by its own heading, and Esc closes it.
+// takes the keyboard focus; while it has it, the keys that scroll the card
+// (the arrows, End, Home, Space) are the card's, and the flight keys rest:
+// taken for the game, ArrowDown turned the view and left the card where it
+// was, Home flew to the overview, Space stopped the clock, and W flew on
+// behind the card. Esc closes it and gives the focus back to the game, or
+// to the button that opened it, since focus left on a hidden card falls to
+// the page body, where no key reaches the game. J opens the journal with
+// every object listed, and H over it swaps the cards. A click on a label
+// opens the panel, named by its own heading, and Esc closes it: with the
+// focus on a control the focus stays there, and with the focus on one of
+// the panel's own buttons it goes back to the game.
 const hidden = (sel) => evaluate(`document.querySelector(${JSON.stringify(sel)}).hidden`);
 const focusOn = () => evaluate(`(() => {
   const a = document.activeElement;
@@ -292,6 +305,28 @@ await sleep(300);
 if (await hidden('.tss-help')) problems.push('cards: H did not open the help');
 if ((await focusOn()) !== 'div.tss-card') problems.push(`cards: the help card did not take the focus (it is on ${await focusOn()})`);
 if (!(await evaluate(`['.tss-labels', '.tss-bar', '.tss-panel'].every((s) => document.querySelector(s).inert)`))) problems.push('cards: the game behind the help is not inert');
+// The help card is taller than the page at every size the check runs at;
+// a card that fits its page has nothing to scroll and is not asked to.
+const card = () => evaluate(`(({ scrollTop, scrollHeight, clientHeight }) => [scrollTop, scrollHeight - clientHeight])(document.querySelector('.tss-help .tss-card'))`);
+const [, room] = await card();
+await press('ArrowDown', 'ArrowDown', 40);
+await sleep(300);
+if (room > 0 && !((await card())[0] > 0)) problems.push('cards: ArrowDown did not scroll the help card');
+await press('End', 'End', 35);
+await sleep(300);
+if (room > 0 && Math.abs((await card())[0] - room) > 1) problems.push(`cards: End left the help card at ${(await card())[0]} of ${room}`);
+await press('Home', 'Home', 36);
+await sleep(300);
+if ((await card())[0] !== 0) problems.push(`cards: Home left the help card at ${(await card())[0]}`);
+if ((await text('.tss-near')).startsWith('Flying')) problems.push('cards: Home flew to the overview from the help card');
+await press(' ', 'Space', 32);
+await sleep(300);
+if (room > 0 && !((await card())[0] > 0)) problems.push('cards: Space did not scroll the help card');
+if ((await text('.tss-warp')) === 'Time paused') problems.push('cards: Space stopped the clock from the help card');
+const parked = await text('.tss-where');
+await hold('w', 'KeyW', 87, 600);
+await sleep(300);
+if ((await text('.tss-where')) !== parked) problems.push(`cards: W flew the camera from the help card (${parked} to ${await text('.tss-where')})`);
 await press('Escape', 'Escape', 27);
 await sleep(300);
 if (!(await hidden('.tss-help'))) problems.push('cards: Esc did not close the help');
@@ -324,10 +359,18 @@ await sleep(300);
 const named = await evaluate(`document.getElementById(document.querySelector('.tss-panel').getAttribute('aria-labelledby'))?.textContent ?? ''`);
 if (await hidden('.tss-panel')) problems.push(`panel: a click on the ${selected} label did not open the panel`);
 if (named !== selected) problems.push(`panel: the panel for ${selected} is named "${named}"`);
+// The focus is on the help button, as the last step left it.
 await press('Escape', 'Escape', 27);
 await sleep(300);
 if (!(await hidden('.tss-panel'))) problems.push('panel: Esc did not close the panel');
-if ((await focusOn()) !== 'the game') problems.push(`panel: closing the panel left the focus on ${await focusOn()}`);
+if ((await focusOn()) !== 'button[help]') problems.push(`panel: closing the panel from the help button moved the focus to ${await focusOn()}`);
+await evaluate(`[...document.querySelectorAll('.tss-label')].find((l) => !l.hidden).click()`);
+await sleep(300);
+await evaluate(`document.querySelector('.tss-close').focus()`);
+await press('Escape', 'Escape', 27);
+await sleep(300);
+if (!(await hidden('.tss-panel'))) problems.push('panel: Esc did not close the panel from its close button');
+if ((await focusOn()) !== 'the game') problems.push(`panel: closing the panel from its close button left the focus on ${await focusOn()}`);
 // The steps that follow press keys at the game itself, wherever the focus was left.
 await evaluate(`document.querySelector('.tss').focus()`);
 
@@ -337,13 +380,7 @@ await evaluate(`document.querySelector('.tss').focus()`);
 // the camera on (toward the Sun, from the overview), and Home brings the
 // overview back. The readout is written ten times a second, so each is read
 // after a moment.
-const text = (sel) => evaluate(`document.querySelector(${JSON.stringify(sel)}).textContent`);
 const clock = async () => Date.parse((await text('.tss-date')).replace(',', ''));
-const hold = async (key, code, keyCode, ms) => {
-  await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, text: key, windowsVirtualKeyCode: keyCode });
-  await sleep(ms);
-  await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode });
-};
 await press(' ', 'Space', 32);
 await sleep(600);
 const [stopped, stoppedAt] = [await text('.tss-warp'), await clock()];
