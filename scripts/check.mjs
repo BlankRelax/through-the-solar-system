@@ -376,6 +376,14 @@ const selected = await evaluate(`(() => {
 if (!(await until(async () => !(await hidden('.tss-panel'))))) problems.push(`panel: a click on the ${selected} label did not open the panel`);
 const named = await evaluate(`document.getElementById(document.querySelector('.tss-panel').getAttribute('aria-labelledby'))?.textContent ?? ''`);
 if (named !== selected) problems.push(`panel: the panel for ${selected} is named "${named}"`);
+// A button's tooltip names its key for a mouse user; aria-keyshortcuts
+// names it to assistive technology, which cannot hover. Every button whose
+// tooltip gives a key must carry it, and the panel's Fly here, which has no
+// tooltip, its own.
+const unnamed = await evaluate(`[...document.querySelectorAll('.tss button[title*="("]')].filter((b) => !b.getAttribute('aria-keyshortcuts')).map((b) => b.title)`);
+if (unnamed.length) problems.push(`controls: ${unnamed.join('; ')}: the tooltip names a key, aria-keyshortcuts does not`);
+const flyKeys = await evaluate(`document.querySelector('.tss-panel [data-action^="fly:"]')?.getAttribute('aria-keyshortcuts') ?? ''`);
+if (flyKeys !== 'G Enter') problems.push(`panel: Fly here names its keys as "${flyKeys}"`);
 // The focus is on the help button, as the last step left it.
 await press('Escape', 'Escape', 27);
 if (!(await until(() => hidden('.tss-panel')))) problems.push('panel: Esc did not close the panel');
