@@ -55,7 +55,7 @@ the real ones.
 | Input | Action |
 | --- | --- |
 | Drag | Look around, or circle the object you are visiting |
-| Scroll / pinch | Zoom, or change speed in free flight |
+| Scroll / pinch, + / − | Zoom, or change speed in free flight |
 | W A S D, R / F | Fly forward, back, left, right, up, down |
 | Q / E | Roll |
 | Arrow keys | Turn (or circle the object you are visiting) |

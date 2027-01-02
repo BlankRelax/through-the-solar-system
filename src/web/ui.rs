@@ -59,7 +59,7 @@ const TEMPLATE: &str = r#"
     <h2>How to fly</h2>
     <dl class="tss-keys">
       <div><dt>Drag</dt><dd>Look around, or circle the object you are visiting</dd></div>
-      <div><dt>Scroll / pinch</dt><dd>Zoom in and out, or change speed in free flight</dd></div>
+      <div><dt>Scroll / pinch, + / &minus;</dt><dd>Zoom in and out, or change speed in free flight</dd></div>
       <div><dt>W A S D</dt><dd>Fly forward, back, left and right</dd></div>
       <div><dt>R / F</dt><dd>Up / down</dd></div>
       <div><dt>Q / E</dt><dd>Roll</dd></div>
@@ -756,6 +756,11 @@ impl Ui {
         let cx = (w / 2.0).clamp(lo + half, (hi - half).max(lo + half));
         style.set_property("--tss-toast-left", &format!("{cx:.1}px")).ok();
         style.set_property("--tss-toast-top", &format!("{top:.1}px")).ok();
+    }
+
+    /// Whether the notice is up and says `text` already.
+    pub fn toast_says(&self, text: &str) -> bool {
+        self.toast_until > 0.0 && self.toast.text_content().as_deref() == Some(text)
     }
 
     pub fn tick(&mut self, now: f64) {
