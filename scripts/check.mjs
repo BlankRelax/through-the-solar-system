@@ -1,9 +1,9 @@
 // Opens the built game (dist/) in headless Chrome, checks that hiding the
 // labels keeps keyboard focus in the game, that the help and journal cards
 // and the panel open and close by key with the focus kept, that the help
-// card scrolls by key while the flight keys rest, that the time controls
-// and the flight keys do what the help card says, flies to a series of
-// objects,
+// card scrolls by key while the flight keys rest, that the time controls,
+// the zoom keys and the flight keys do what the help card says, flies to a
+// series of objects,
 // checking that each trip arrives and is charted (and that the notice on
 // arrival says so), that the readout puts you at the object's distance
 // from the Sun, that every label shown is whole, apart from the others
@@ -215,8 +215,14 @@ const press = async (key, code, keyCode) => {
   await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, ...(key.length === 1 ? { text: key } : {}), windowsVirtualKeyCode: keyCode });
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode });
 };
+// A held key works at the game's frames, so it is held for `ms` from the
+// first frame drawn after it goes down: under software rendering a frame can
+// take most of a second, and a key put down and let go between two frames
+// would never have been held at all.
+const frame = () => evaluate(`new Promise((done) => requestAnimationFrame(() => done()))`);
 const hold = async (key, code, keyCode, ms) => {
   await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, text: key, windowsVirtualKeyCode: keyCode });
+  await frame();
   await sleep(ms);
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode });
 };
@@ -370,6 +376,14 @@ const selected = await evaluate(`(() => {
 if (!(await until(async () => !(await hidden('.tss-panel'))))) problems.push(`panel: a click on the ${selected} label did not open the panel`);
 const named = await evaluate(`document.getElementById(document.querySelector('.tss-panel').getAttribute('aria-labelledby'))?.textContent ?? ''`);
 if (named !== selected) problems.push(`panel: the panel for ${selected} is named "${named}"`);
+// A button's tooltip names its key for a mouse user; aria-keyshortcuts
+// names it to assistive technology, which cannot hover. Every button whose
+// tooltip gives a key must carry it, and the panel's Fly here, which has no
+// tooltip, its own.
+const unnamed = await evaluate(`[...document.querySelectorAll('.tss button[title*="("]')].filter((b) => !b.getAttribute('aria-keyshortcuts')).map((b) => b.title)`);
+if (unnamed.length) problems.push(`controls: ${unnamed.join('; ')}: the tooltip names a key, aria-keyshortcuts does not`);
+const flyKeys = await evaluate(`document.querySelector('.tss-panel [data-action^="fly:"]')?.getAttribute('aria-keyshortcuts') ?? ''`);
+if (flyKeys !== 'G Enter') problems.push(`panel: Fly here names its keys as "${flyKeys}"`);
 // The focus is on the help button, as the last step left it.
 await press('Escape', 'Escape', 27);
 if (!(await until(() => hidden('.tss-panel')))) problems.push('panel: Esc did not close the panel');
@@ -383,12 +397,14 @@ if ((await focusOn()) !== 'the game') problems.push(`panel: closing the panel fr
 // The steps that follow press keys at the game itself, wherever the focus was left.
 await evaluate(`document.querySelector('.tss').focus()`);
 
-// The time controls and the flight keys, as the help card gives them. Space
-// stops the clock and starts it again; . and , change its pace and change it
-// back; B runs it backwards; T brings it back to the present; W, held, flies
-// the camera on (toward the Sun, from the overview), and Home brings the
-// overview back. The readout is written ten times a second, so each is read
-// after a moment.
+// The time controls, the zoom keys and the flight keys, as the help card
+// gives them. Space stops the clock and starts it again; . and , change its
+// pace and change it back; B runs it backwards; T brings it back to the
+// present; + and −, held, raise and lower the speed of free flight; W,
+// held, flies the camera on (toward the Sun, from the overview); Home brings
+// the overview back, where + and − held bring it nearer the Sun and take it
+// further out again. The readout is written ten times a second, so each is
+// read after a moment.
 const clock = async () => Date.parse((await text('.tss-date')).replace(',', ''));
 await press(' ', 'Space', 32);
 await sleep(600);
@@ -415,6 +431,18 @@ await press('t', 'KeyT', 84);
 await sleep(300);
 const [present, now] = [await clock(), await evaluate('Date.now()')];
 if (Math.abs(present - now) > 3_600_000) problems.push(`controls: T did not bring the clock back to the present (${await text('.tss-date')})`);
+// In free flight, which the title card's Fly freely left the game in, + and
+// − held set the speed, as the wheel does, and the notice says so. A
+// keyboard had no way to change it, nor to zoom while circling an object.
+const speed = async () => Number((await text('.tss-toast')).match(/^Speed × ([\d.]+)$/)?.[1]);
+await hold('+', 'Equal', 187, 1000);
+await settled();
+const raised = await speed();
+if (!(raised > 1)) problems.push(`controls: holding + in free flight did not raise the speed ("${await text('.tss-toast')}")`);
+await hold('-', 'Minus', 189, 1000);
+await settled();
+const lowered = await speed();
+if (!(lowered < raised)) problems.push(`controls: holding − in free flight did not lower the speed ("${await text('.tss-toast')}")`);
 const standing = await text('.tss-where');
 await hold('w', 'KeyW', 87, 1200);
 await sleep(600);
@@ -422,6 +450,19 @@ if ((await text('.tss-where')) === standing) problems.push(`controls: holding W 
 await press('Home', 'Home', 36);
 for (let t = 0; t < 60 && !(await text('.tss-near')).startsWith('Overview'); t++) await sleep(250);
 if (!(await text('.tss-near')).startsWith('Overview')) problems.push(`controls: Home did not bring the overview back: ${await text('.tss-near')}`);
+// Circling the Sun at the overview, + held brings the view nearer it and −
+// held takes it further out, past where it began: the readout's distance
+// from the Sun falls, then climbs.
+const sunAu = async () => Number((await text('.tss-where')).match(/([\d,.]+) AU from the Sun/)?.[1].replace(/,/g, ''));
+const began = await sunAu();
+await hold('+', 'Equal', 187, 1000);
+await settled();
+const nearer = await sunAu();
+if (!(nearer < began)) problems.push(`controls: holding + did not zoom in (${began} AU from the Sun, then ${nearer})`);
+await hold('-', 'Minus', 189, 2000);
+await settled();
+const farther = await sunAu();
+if (!(farther > began)) problems.push(`controls: holding − did not zoom out (${nearer} AU from the Sun, then ${farther})`);
 
 const ids = process.argv.slice(2);
 const stops = ids.length ? ids : ['sun', 'earth', 'moon', 'mars', 'jupiter', 'io', 'saturn', 'titan', 'uranus', 'neptune', 'pluto', 'asteroid-belt', 'kuiper-belt', 'heliosphere', 'oort-cloud'];

@@ -10,7 +10,7 @@ use crate::format::{fmt_au, fmt_duration, fmt_num};
 use crate::sim::{Sim, FIRST_DAY, LAST_DAY};
 use glam::{DQuat, DVec2, DVec3};
 use std::cell::RefCell;
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 use web_sys::Storage;
 
@@ -47,6 +47,17 @@ pub const FLIGHT_KEYS: [&str; 14] = [
     "ArrowLeft",
     "ArrowRight",
 ];
+/// The keys that zoom while held, by what they mean on the user's layout
+/// (`KeyboardEvent.key`), each with its sense: + and = (the same key,
+/// unshifted, on most layouts) in, − and _ out. Circling an object they
+/// bring it nearer or stand further back, as the wheel does; in free
+/// flight they set the speed. A keyboard had no way to do either: W and S
+/// left the object being circled for free flight. They rest while the
+/// keyboard focus is in a card, as the flight keys do (see `start`).
+pub const ZOOM_KEYS: [(&str, f64); 4] = [("+", 1.0), ("=", 1.0), ("-", -1.0), ("_", -1.0)];
+/// Wheel distance a second of a held zoom key stands for: a threefold
+/// zoom, or three times the speed, a second.
+const KEY_ZOOM_PER_SECOND: f64 = 900.0;
 const JOURNAL_KEY: &str = "tss-journal-v1";
 const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /// Where the flight starts, and the Home view: above the inner Solar System.
@@ -198,6 +209,10 @@ pub struct App {
     reverse: bool,
     /// Keys held down, by position (`KeyboardEvent.code`).
     keys: HashSet<String>,
+    /// The zoom keys held, by position, each with its sense: 1 in, −1 out.
+    /// Held by position, a key let go is found again whatever Shift has
+    /// done to its meaning meanwhile (= pressed, + released).
+    zoom_keys: HashMap<String, f64>,
     pointers: Vec<(i32, f64, f64)>,
     press: Option<(f64, f64, f64)>,
     dragged: f64,
@@ -237,6 +252,11 @@ pub struct App {
     charted: Vec<usize>,
 }
 
+/// Which way a zoom key zooms: 1 in, −1 out; None for any other key.
+fn zoom_sense(key: &str) -> Option<f64> {
+    ZOOM_KEYS.iter().find(|(k, _)| *k == key).map(|&(_, sense)| sense)
+}
+
 fn ease(s: f64) -> f64 {
     if s < 0.5 {
         4.0 * s * s * s
@@ -270,6 +290,7 @@ impl App {
             paused: false,
             reverse: false,
             keys: HashSet::new(),
+            zoom_keys: HashMap::new(),
             pointers: Vec::new(),
             press: None,
             dragged: 0.0,
@@ -481,15 +502,20 @@ impl App {
                 // is marked "," and the R key "P", and flying has no button
                 // to fall back on, whereas every shortcut has.
                 if down {
+                    if let Some(sense) = zoom_sense(&key) {
+                        self.zoom_keys.insert(code.clone(), sense);
+                    }
                     if self.keys.insert(code.clone()) && !FLIGHT_KEYS.contains(&code.as_str()) {
                         self.key_press(&key);
                     }
                 } else {
+                    self.zoom_keys.remove(&code);
                     self.keys.remove(&code);
                 }
             }
             Input::Blur => {
                 self.keys.clear();
+                self.zoom_keys.clear();
                 self.pointers.clear();
                 self.press = None;
                 self.pinch = None;
@@ -714,7 +740,13 @@ impl App {
             }
             Mode::Free => {
                 self.throttle = (self.throttle * (-dy * 0.0012).exp()).clamp(0.02, 50.0);
-                self.ui.toast(&format!("Speed × {}", fmt_num(self.throttle, if self.throttle < 1.0 { 2 } else { 1 })), self.now_ms);
+                // A zoom key held changes the speed every frame: the notice
+                // is written, and the labels moved off it, as its figure
+                // changes, not sixty times a second.
+                let text = format!("Speed × {}", fmt_num(self.throttle, if self.throttle < 1.0 { 2 } else { 1 }));
+                if !self.ui.toast_says(&text) {
+                    self.ui.toast(&text, self.now_ms);
+                }
             }
             Mode::Travel(_) => {}
         }
@@ -788,6 +820,13 @@ impl App {
         let turn_x = (held(self, &["ArrowLeft"]) as i32 - held(self, &["ArrowRight"]) as i32) as f64;
         let turn_y = (held(self, &["ArrowUp"]) as i32 - held(self, &["ArrowDown"]) as i32) as f64;
         let roll = (held(self, &["KeyQ"]) as i32 - held(self, &["KeyE"]) as i32) as f64;
+        // + and − held zoom steadily, as the arrows turn steadily; a wheel
+        // notch away from the user zooms in, so in is the negative way.
+        // (Zero's signum is 1, so the sum is tested before it is signed.)
+        let zoom = self.zoom_keys.values().sum::<f64>();
+        if zoom != 0.0 {
+            self.zoom(-zoom.signum() * KEY_ZOOM_PER_SECOND * dt);
+        }
 
         match self.mode {
             Mode::Free => {

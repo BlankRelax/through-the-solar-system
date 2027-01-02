@@ -105,21 +105,57 @@ pub fn milky_way_stars() -> Vec<f32> {
     out
 }
 
-/// The heliosphere's boundaries as a sphere mesh stretched into a comet
-/// shape: `nose_au` toward the interstellar wind, much longer down the tail.
-/// Positions are already in display space; floats per vertex: position,
-/// smoothed normal.
-pub fn heliosphere(nose_au: f64, tail_stretch: f64, segments: u32, rings: u32) -> (Vec<f32>, Vec<u16>) {
+/// Where the interstellar wind blows from (ecliptic longitude and latitude,
+/// IBEX): the heliosphere's nose points into it, and its tail streams away.
+pub const NOSE: (f64, f64) = (255.4, 5.2);
+
+/// One of the heliosphere's boundaries as the game draws it: how far out
+/// its nose stands, and how many times further its tail reaches.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shell {
+    pub nose_au: f64,
+    pub tail: f64,
+}
+
+/// Where the solar wind slows below the speed of sound: Voyager 1 crossed
+/// it at 94 AU in 2004 and Voyager 2 at 84 AU in 2007, the "about 84–94 AU"
+/// of the heliosphere's panel; the Sun's changing wind moves it in and out.
+pub const TERMINATION_SHOCK: Shell = Shell { nose_au: 90.0, tail: 3.5 };
+/// Where the solar wind ends and interstellar space begins: Voyager 1
+/// crossed it at 121.6 AU in 2012, 30° from the nose, and Voyager 2 at
+/// 119 AU in 2018, 54° from it.
+pub const HELIOPAUSE: Shell = Shell { nose_au: 121.0, tail: 5.5 };
+
+impl Shell {
+    /// The shell's distance from the Sun, in AU, `cos_theta` being the
+    /// cosine of the angle θ from the nose. The two Voyagers crossed the
+    /// heliopause at much the same distance though 30° and 54° from the
+    /// nose, so the upwind half is round: the tail's stretch grows as
+    /// sin⁸(θ/2), under 1% of the nose's distance out to 45° from it and
+    /// 2% at 54°, then flares down the tail. Grown as (1 − cos θ)^1.5, a
+    /// comet's flare from the nose itself, the heliopause stood 130 AU out
+    /// in Voyager 1's direction and 172 AU in Voyager 2's, where the probes
+    /// crossed it at 121.6 and 119 AU, and Voyager 2, 145 AU out, was
+    /// drawn inside the bubble its panel says it left in 2018.
+    pub fn radius(self, cos_theta: f64) -> f64 {
+        self.nose_au * (1.0 + (self.tail - 1.0) * (0.5 * (1.0 - cos_theta)).powi(4))
+    }
+}
+
+/// A boundary of the heliosphere as a sphere mesh stretched into a comet
+/// shape (`Shell::radius`), its nose toward the interstellar wind. Positions
+/// are already in display space; floats per vertex: position, smoothed
+/// normal.
+pub fn heliosphere(shell: Shell, segments: u32, rings: u32) -> (Vec<f32>, Vec<u16>) {
     let (unit, idx) = sphere(segments, rings);
-    let nose = astro::ecl_to_render(astro::ecliptic_dir(255.4, 5.2));
+    let nose = astro::ecl_to_render(astro::ecliptic_dir(NOSE.0, NOSE.1));
     // Point the mesh's +y at the nose.
     let q = glam::DQuat::from_rotation_arc(DVec3::Y, nose);
     let mut pos = Vec::with_capacity(unit.len() / 5);
     for v in unit.chunks(5) {
         let d = DVec3::new(v[0] as f64, v[1] as f64, v[2] as f64);
         let dir = q * d;
-        let cos_theta = dir.dot(nose);
-        let r_au = nose_au * (1.0 + tail_stretch * (1.0 - cos_theta).powf(1.5));
+        let r_au = shell.radius(dir.dot(nose));
         pos.push(astro::to_display(astro::render_to_ecl(dir) * r_au));
     }
     // Area-weighted vertex normals; the seam's duplicate vertices are merged
@@ -150,6 +186,63 @@ pub fn heliosphere(nose_au: f64, tail_stretch: f64, segments: u32, rings: u32) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_heliospheres_boundaries_lie_where_the_voyagers_crossed_them() {
+        // The heliosphere's panel gives the crossings: Voyager 1 met the
+        // termination shock at 94 AU and the heliopause at 121.6 AU, and
+        // Voyager 2 at 84 and 119 AU, the one 30° from the nose and the
+        // other 54°. The shells are drawn as surfaces of revolution about
+        // the nose, so each must pass near both crossings: the heliopause
+        // within 3% of each, and the termination shock, which the Sun's
+        // changing wind moves in and out by some 10 AU, within the panel's
+        // "about 84–94 AU" at both. Drawn as a comet that flared from the
+        // nose as (1 − cos θ)^1.5, the heliopause stood 172 AU out in
+        // Voyager 2's direction, 53 AU beyond the crossing, and the shock
+        // 111 AU, so the probe, 145 AU out, flew inside the bubble its
+        // panel says it left in 2018. Both probes fly outside the shells
+        // now, as their panels say, and the region's label sits at the
+        // heliopause's nose.
+        use crate::catalog::{index_of, Motion, BODIES};
+        use crate::sim::Sim;
+        let nose = astro::ecliptic_dir(NOSE.0, NOSE.1);
+        let now = Sim::new(astro::days_from_year(2027.0));
+        for (id, shock_au, heliopause_au) in [("voyager-1", 94.0, 121.6), ("voyager-2", 84.0, 119.0)] {
+            let i = index_of(id).unwrap();
+            let Motion::Probe { lon, lat, .. } = BODIES[i].motion else { panic!("{id} is not a probe") };
+            let cos = nose.dot(astro::ecliptic_dir(lon, lat));
+            let shock = TERMINATION_SHOCK.radius(cos);
+            assert!(
+                (84.0..=94.0).contains(&shock),
+                "{id}: the termination shock is drawn {shock:.1} AU out where the probe crossed it at {shock_au} AU"
+            );
+            let heliopause = HELIOPAUSE.radius(cos);
+            assert!(
+                (heliopause - heliopause_au).abs() < 0.03 * heliopause_au,
+                "{id}: the heliopause is drawn {heliopause:.1} AU out where the probe crossed it at {heliopause_au} AU"
+            );
+            let r = now.states[i].au.length();
+            assert!(r > heliopause, "{id} is {r:.1} AU out, inside the heliopause drawn {heliopause:.1} AU out");
+        }
+        let Motion::Region { at, .. } = BODIES[index_of("heliosphere").unwrap()].motion else { panic!() };
+        assert_eq!(at, (NOSE.0, NOSE.1, HELIOPAUSE.nose_au));
+        // The mesh follows the shape: each vertex stands at the shell's
+        // radius in its own direction, and the tail reaches as far as the
+        // shell says.
+        for shell in [TERMINATION_SHOCK, HELIOPAUSE] {
+            let (verts, idx) = heliosphere(shell, 96, 48);
+            assert!(idx.iter().all(|&i| (i as usize) < verts.len() / 6));
+            let mut farthest = 0f64;
+            for v in verts.chunks(6) {
+                let p = astro::from_display(DVec3::new(f64::from(v[0]), f64::from(v[1]), f64::from(v[2])));
+                let r = p.length();
+                assert!((r - shell.radius(p.dot(nose) / r)).abs() < 1e-3 * r, "{shell:?}: a vertex {r:.2} AU out");
+                assert!(r >= shell.nose_au * (1.0 - 1e-6), "{shell:?}: a vertex {r:.2} AU out, inside the nose");
+                farthest = farthest.max(r);
+            }
+            assert!((farthest - shell.nose_au * shell.tail).abs() < 1e-3 * farthest, "{shell:?}: the tail reaches {farthest:.1} AU");
+        }
+    }
 
     #[test]
     fn sphere_puts_greenwich_at_u_half() {

@@ -269,13 +269,16 @@ pub fn start(container: HtmlElement, options: JsValue) -> Result<(), JsValue> {
             // the journal; the title card) the keys that scroll it are the
             // card's. Taken for the game, the arrows turned the view behind
             // the card and left the card where it was, Space stopped the
-            // clock and Home flew to the overview. The flight keys rest
-            // there too: W flew on behind the card, through the asteroid
-            // belt and into the journal, unseen. A key let go is still
-            // noted, in case it was held when the card opened; the
-            // shortcuts (Esc, J, H and the rest) work as they did.
+            // clock and Home flew to the overview. The flight keys, and
+            // the zoom keys, rest there too: W flew on behind the card,
+            // through the asteroid belt and into the journal, unseen. A
+            // key let go is still noted, in case it was held when the card
+            // opened; the shortcuts (Esc, J, H and the rest) work as they
+            // did.
             let in_card = target.as_ref().is_some_and(|t| t.closest(".tss-card").ok().flatten().is_some());
-            if down && in_card && (CARD_KEYS.contains(&key.as_str()) || app::FLIGHT_KEYS.contains(&code.as_str())) {
+            let zooms = app::ZOOM_KEYS.iter().any(|(k, _)| *k == key);
+            let rests = CARD_KEYS.contains(&key.as_str()) || zooms || app::FLIGHT_KEYS.contains(&code.as_str());
+            if down && in_card && rests {
                 return;
             }
             // Enter on an object's label flies there, as the help card says;

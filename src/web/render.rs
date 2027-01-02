@@ -196,9 +196,9 @@ impl Renderer {
         let inner = points(&gl, &belts::inner_belts(), &belt_layout)?;
         let outer = points(&gl, &belts::outer_belts(), &belt_layout)?;
         let oort = points(&gl, &belts::oort_cloud(), &belt_layout)?;
-        let (hv, hi) = mesh::heliosphere(90.0, 0.9, 96, 48);
+        let (hv, hi) = mesh::heliosphere(mesh::TERMINATION_SHOCK, 96, 48);
         let termination_shock = indexed(&gl, &hv, &hi, &[(0, 3), (1, 3)])?;
-        let (hv, hi) = mesh::heliosphere(121.0, 1.6, 96, 48);
+        let (hv, hi) = mesh::heliosphere(mesh::HELIOPAUSE, 96, 48);
         let heliopause = indexed(&gl, &hv, &hi, &[(0, 3), (1, 3)])?;
 
         let markers_vao = gl.create_vertex_array().ok_or(NO_GL)?;

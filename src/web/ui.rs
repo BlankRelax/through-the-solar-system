@@ -20,22 +20,22 @@ const TEMPLATE: &str = r#"
 </div>
 <div class="tss-bar" role="group" aria-label="Controls">
   <div class="tss-group">
-    <button type="button" data-action="home" title="Overview (Home or 0)">Overview</button>
-    <button type="button" data-action="prev" aria-label="Previous stop" title="Previous stop ([ or P)">&#8249;</button>
-    <button type="button" data-action="next" class="tss-primary" title="Next stop (] or N)">Next stop &#8250;</button>
+    <button type="button" data-action="home" aria-keyshortcuts="Home 0" title="Overview (Home or 0)">Overview</button>
+    <button type="button" data-action="prev" aria-label="Previous stop" aria-keyshortcuts="[ P" title="Previous stop ([ or P)">&#8249;</button>
+    <button type="button" data-action="next" class="tss-primary" aria-keyshortcuts="] N" title="Next stop (] or N)">Next stop &#8250;</button>
   </div>
   <div class="tss-group tss-time" role="group" aria-label="Time">
-    <button type="button" data-action="slower" aria-label="Slow time down" title="Slower ( , )">&#171;</button>
-    <button type="button" data-action="pause" class="tss-pause" aria-label="Pause time" title="Pause (Space)">&#10074;&#10074;</button>
-    <button type="button" data-action="faster" aria-label="Speed time up" title="Faster ( . )">&#187;</button>
-    <button type="button" data-action="reverse" aria-pressed="false" title="Run time backwards (B)">Reverse</button>
-    <button type="button" data-action="now" title="Back to the present (T)">Now</button>
+    <button type="button" data-action="slower" aria-label="Slow time down" aria-keyshortcuts="," title="Slower ( , )">&#171;</button>
+    <button type="button" data-action="pause" class="tss-pause" aria-label="Pause time" aria-keyshortcuts="Space" title="Pause (Space)">&#10074;&#10074;</button>
+    <button type="button" data-action="faster" aria-label="Speed time up" aria-keyshortcuts="." title="Faster ( . )">&#187;</button>
+    <button type="button" data-action="reverse" aria-pressed="false" aria-keyshortcuts="B" title="Run time backwards (B)">Reverse</button>
+    <button type="button" data-action="now" aria-keyshortcuts="T" title="Back to the present (T)">Now</button>
   </div>
   <div class="tss-group">
-    <button type="button" data-action="orbits" aria-pressed="true" title="Orbits (O)">Orbits</button>
-    <button type="button" data-action="labels" aria-pressed="true" title="Labels (L)">Labels</button>
-    <button type="button" data-action="journal" class="tss-journal-button" title="Journal (J)">Journal</button>
-    <button type="button" data-action="help" aria-label="Help, scale and credits" title="Help (H or ?)">?</button>
+    <button type="button" data-action="orbits" aria-pressed="true" aria-keyshortcuts="O" title="Orbits (O)">Orbits</button>
+    <button type="button" data-action="labels" aria-pressed="true" aria-keyshortcuts="L" title="Labels (L)">Labels</button>
+    <button type="button" data-action="journal" class="tss-journal-button" aria-keyshortcuts="J" title="Journal (J)">Journal</button>
+    <button type="button" data-action="help" aria-label="Help, scale and credits" aria-keyshortcuts="H ?" title="Help (H or ?)">?</button>
     <button type="button" data-action="fullscreen" aria-label="Full screen" title="Full screen">&#x26F6;</button>
   </div>
 </div>
@@ -49,7 +49,7 @@ const TEMPLATE: &str = r#"
     <p>The planets are where they really are right now, worked out from NASA/JPL orbital elements, and time runs at one hour per second. Distances and sizes are squeezed so it all fits &mdash; see Help for the true scale.</p>
     <div class="tss-actions">
       <button type="button" data-action="tour" class="tss-primary">Begin the grand tour</button>
-      <button type="button" data-action="explore">Fly freely</button>
+      <button type="button" data-action="explore" aria-keyshortcuts="Escape">Fly freely</button>
     </div>
     <p class="tss-small">Drag to look around &middot; W A S D to fly &middot; click any object to read about it &middot; H for help</p>
   </div>
@@ -59,7 +59,7 @@ const TEMPLATE: &str = r#"
     <h2>How to fly</h2>
     <dl class="tss-keys">
       <div><dt>Drag</dt><dd>Look around, or circle the object you are visiting</dd></div>
-      <div><dt>Scroll / pinch</dt><dd>Zoom in and out, or change speed in free flight</dd></div>
+      <div><dt>Scroll / pinch, + / &minus;</dt><dd>Zoom in and out, or change speed in free flight</dd></div>
       <div><dt>W A S D</dt><dd>Fly forward, back, left and right</dd></div>
       <div><dt>R / F</dt><dd>Up / down</dd></div>
       <div><dt>Q / E</dt><dd>Roll</dd></div>
@@ -91,7 +91,7 @@ const TEMPLATE: &str = r#"
     </ul>
     <h2>Credits</h2>
     <p class="tss-small">Planet, Sun, Moon, ring and Milky Way maps: <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> (CC BY 4.0), based on NASA mission data. Orbits: NASA/JPL approximate planetary elements (E. M. Standish) and published elements for smaller bodies. Rotation: IAU Working Group on Cartographic Coordinates and Rotational Elements. Other surfaces are drawn procedurally as approximations. Written in Rust, drawn with WebGL2.</p>
-    <div class="tss-actions"><button type="button" data-action="close-overlay" class="tss-primary">Back to the flight</button></div>
+    <div class="tss-actions"><button type="button" data-action="close-overlay" class="tss-primary" aria-keyshortcuts="Escape">Back to the flight</button></div>
   </div>
 </div>
 <div class="tss-overlay tss-journal" hidden>
@@ -99,10 +99,16 @@ const TEMPLATE: &str = r#"
     <h2>Journal</h2>
     <p class="tss-journal-count"></p>
     <ul class="tss-journal-list"></ul>
-    <div class="tss-actions"><button type="button" data-action="close-overlay" class="tss-primary">Back to the flight</button></div>
+    <div class="tss-actions"><button type="button" data-action="close-overlay" class="tss-primary" aria-keyshortcuts="Escape">Back to the flight</button></div>
   </div>
 </div>
 "#;
+
+/// A button's tooltip names its key for a mouse user; aria-keyshortcuts
+/// names it to assistive technology, which cannot hover (the buttons in
+/// the template carry both, and the panel's are given theirs as they are
+/// made). A shortcut needing Shift is written as the character it types.
+const FLY_KEYS: &str = "G Enter";
 
 /// Added to the panel's kind line once its object is in the journal.
 const IN_JOURNAL: &str = " · in your journal";
@@ -568,17 +574,21 @@ impl Ui {
         close.set_attribute("type", "button").ok();
         close.set_attribute("data-action", "close").ok();
         close.set_attribute("aria-label", "Close panel").ok();
+        close.set_attribute("aria-keyshortcuts", "Escape").ok();
         add(&head, &close);
         add(scroll, &head);
         add(scroll, &el("p", "tss-tagline", Some(b.tagline)));
 
         let actions = el("div", "tss-actions", None);
-        for (label, action, class) in
-            [("Fly here", format!("fly:{i}"), "tss-primary"), ("‹ Previous", "prev".to_string(), ""), ("Next ›", "next".to_string(), "")]
-        {
+        for (label, action, class, keys) in [
+            ("Fly here", format!("fly:{i}"), "tss-primary", FLY_KEYS),
+            ("‹ Previous", "prev".to_string(), "", "[ P"),
+            ("Next ›", "next".to_string(), "", "] N"),
+        ] {
             let button = el("button", class, Some(label));
             button.set_attribute("type", "button").ok();
             button.set_attribute("data-action", &action).ok();
+            button.set_attribute("aria-keyshortcuts", keys).ok();
             add(&actions, &button);
         }
         add(scroll, &actions);
@@ -756,6 +766,11 @@ impl Ui {
         let cx = (w / 2.0).clamp(lo + half, (hi - half).max(lo + half));
         style.set_property("--tss-toast-left", &format!("{cx:.1}px")).ok();
         style.set_property("--tss-toast-top", &format!("{top:.1}px")).ok();
+    }
+
+    /// Whether the notice is up and says `text` already.
+    pub fn toast_says(&self, text: &str) -> bool {
+        self.toast_until > 0.0 && self.toast.text_content().as_deref() == Some(text)
     }
 
     pub fn tick(&mut self, now: f64) {
