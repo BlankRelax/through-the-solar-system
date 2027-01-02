@@ -161,8 +161,9 @@ other time, the dates of Halley's Comet's 1835, 1910 and 1986 perihelia, the cur
 Eris, Sedna, Makemake and Haumea, where JPL Horizons put the other moons in 1850, 2000 and 2026,
 where it puts the asteroids and trans-Neptunian objects in 1800, 2000, 2026 and 2050, that the
 figures in the panels (distances, years, days, tilts, radii, launch dates) agree with the model that
-moves each object, and that a ringed world is approached from the face of its rings the Sun lights,
-whichever that is after each ring-plane crossing.
+moves each object, that a ringed world is approached from the face of its rings the Sun lights,
+whichever that is after each ring-plane crossing, and that the heliosphere's two boundaries are drawn
+where the Voyagers crossed them.
 
 ### Adding or correcting an annotation
 
