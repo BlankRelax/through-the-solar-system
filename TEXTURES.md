@@ -4,9 +4,10 @@ The maps in `web/textures/` are from [Solar System Scope](https://www.solarsyste
 licensed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
 They are based on NASA mission data (and, for Earth, NASA's Blue Marble and Black Marble imagery).
 
-They were downloaded at 2048 × 1024 and re-encoded as WebP; the Venus, Uranus, Neptune and Milky Way
-maps, which carry little fine detail, were reduced to 1024 × 512, and the Earth cloud map was
-converted to greyscale.
+They were downloaded at 2048 × 1024 (the ring strip, a single row of the rings from their inner edge
+to their outer, is 2048 × 125) and re-encoded as WebP; the Venus, Uranus, Neptune and Milky Way maps,
+which carry little fine detail, were reduced to 1024 × 512, and the Earth cloud map was converted to
+greyscale.
 
 The Milky Way map is so dark (the band itself is a few percent grey) that its first, lossy encoding
 left it in visible 8-pixel blocks, which the game, drawing it brightened as a backdrop, magnified. It
